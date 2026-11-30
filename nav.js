@@ -129,6 +129,14 @@
       .akai-nav-top  { bottom: 84px; opacity: 0; pointer-events: none; }
       .akai-nav-top.show { opacity: 1; pointer-events: auto; }
       .akai-nav-menu { bottom: 148px; }
+      .akai-nav-feedback {
+        bottom: 212px; width: auto; min-height: 48px; height: auto;
+        padding: 10px 16px; border-radius: 999px;
+        background: #ffd23f; color: #2a1f4a;
+        font-size: 15px; font-weight: 800; text-decoration: none;
+        white-space: nowrap;
+      }
+      .akai-nav-feedback:focus-visible { outline: 3px solid #1967d2; outline-offset: 4px; }
 
       /* 面板 */
       .akai-nav-panel {
@@ -249,6 +257,7 @@
         .akai-nav-fab { width: 46px; height: 46px; font-size: 18px; right: 14px; }
         .akai-nav-top { bottom: 72px; }
         .akai-nav-menu { bottom: 128px; }
+        .akai-nav-feedback { bottom: 184px; width: auto; height: auto; min-height: 46px; font-size: 15px; }
         .akai-nav-panel {
           right: 14px; bottom: 72px;
           width: calc(100vw - 28px);
@@ -381,6 +390,15 @@
     document.body.appendChild(topBtn);
     document.body.appendChild(menuBtn);
     document.body.appendChild(panel);
+    if (currentFile !== 'feedback.html') {
+      const feedback = document.createElement('a');
+      feedback.className = 'akai-nav-fab akai-nav-feedback';
+      feedback.id = 'akai-nav-feedback';
+      feedback.href = 'feedback.html';
+      feedback.textContent = '💬 回報問題';
+      feedback.setAttribute('aria-label', '回報問題或提供使用建議');
+      document.body.appendChild(feedback);
+    }
 
     // 滾動偵測 — 顯示/隱藏「回頂部」
     let scrollT;
