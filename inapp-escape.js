@@ -17,10 +17,16 @@
   'use strict';
   var ua = navigator.userAgent || '';
   var isLine = /\bLine\//i.test(ua);
-  var isOtherInApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|MicroMessenger|KAKAOTALK/i.test(ua);
+  var isMetaInApp = /\b(?:Barcelona|IABMV\/\d+)\b/i.test(ua);
+  var isOtherInApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|MicroMessenger|KAKAOTALK/i.test(ua) || isMetaInApp;
   if (!isLine && !isOtherInApp) return;
   var isAndroid = /Android/i.test(ua);
-  window.AkaiInApp = isLine ? 'line' : (/Instagram/i.test(ua) ? 'instagram' : /Messenger/i.test(ua) ? 'messenger' : /MicroMessenger/i.test(ua) ? 'wechat' : /KAKAOTALK/i.test(ua) ? 'kakao' : 'facebook');
+  window.AkaiInApp = isLine ? 'line'
+    : (/Instagram/i.test(ua) ? 'instagram'
+      : /Messenger/i.test(ua) ? 'messenger'
+        : /MicroMessenger/i.test(ua) ? 'wechat'
+          : /KAKAOTALK/i.test(ua) ? 'kakao'
+            : isMetaInApp ? 'meta' : 'facebook');
 
   // ===== 這台（這個 App 裡）有沒有班級資料 =====
   var NOT_DATA = ['akai_device_id_v1', 'akai_notify_queue_v1', 'akai_tool_open_v1', 'akai_dash_key_v1', 'akai_line_off',
@@ -109,7 +115,12 @@
 
   function render() {
     if (document.getElementById('inapp-browser-guide')) return;
-    var appName = isLine ? 'LINE' : (window.AkaiInApp === 'instagram' ? 'Instagram' : window.AkaiInApp === 'messenger' ? 'Messenger' : window.AkaiInApp === 'wechat' ? '微信' : window.AkaiInApp === 'kakao' ? 'KakaoTalk' : 'Facebook');
+    var appName = isLine ? 'LINE'
+      : (window.AkaiInApp === 'instagram' ? 'Instagram'
+        : window.AkaiInApp === 'messenger' ? 'Messenger'
+          : window.AkaiInApp === 'wechat' ? '微信'
+            : window.AkaiInApp === 'kakao' ? 'KakaoTalk'
+              : window.AkaiInApp === 'meta' ? 'Meta 內建瀏覽器' : 'Facebook');
     var ext = externalUrl(location.href);
     var btn = 'display:block;width:100%;box-sizing:border-box;margin:10px 0 0;padding:14px 18px;border-radius:999px;font-size:17px;font-weight:800;text-decoration:none;text-align:center;border:0;cursor:pointer;font-family:inherit;';
     var html;

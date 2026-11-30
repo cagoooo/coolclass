@@ -232,6 +232,11 @@
     const file = String(e.filename || '');
     if (!msg) return false;
     if (/^script error\.?$/i.test(msg.trim())) return false;
+    // Meta iPhone 內建瀏覽器會注入自己的 WebKit 橋接程式；沒有原生橋接物件時，
+    // 它會把這個外部錯誤掛在目前頁面的網址上。本站程式沒有使用 messageHandlers。
+    const ua = navigator.userAgent || '';
+    const isMetaIosInApp = /\b(?:Barcelona|IABMV\/\d+)\b/i.test(ua) && /iPhone|iPad/i.test(ua);
+    if (isMetaIosInApp && /undefined is not an object \(evaluating ['"]window\.webkit\.messageHandlers['"]\)/i.test(msg)) return false;
     if (!file) return false;
     try {
       if (new URL(file, location.href).origin !== location.origin) return false;

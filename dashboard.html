@@ -297,7 +297,7 @@
   'use strict';
   const API = 'https://asia-east1-teachers-ai-assistant-g4iph.cloudfunctions.net/coolclassStats';
   const KEY_STORE = 'akai_dash_key_v1';
-  const IN_APP_NAMES = { line: 'LINE', facebook: 'Facebook', instagram: 'Instagram', messenger: 'Messenger', wechat: '微信', kakao: 'KakaoTalk', webview: 'App 內建瀏覽器' };
+  const IN_APP_NAMES = { line: 'LINE', facebook: 'Facebook', instagram: 'Instagram', messenger: 'Messenger', wechat: '微信', kakao: 'KakaoTalk', meta: 'Meta 內建瀏覽器', webview: 'App 內建瀏覽器' };
   const $ = (id) => document.getElementById(id);
   let data = null;
   let range = '7';
@@ -322,7 +322,7 @@
   function shortUa(ua) {
     ua = String(ua || '');
     const os = /iPad/.test(ua) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? 'Chromebook' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : '其他';
-    const br = /Line\//.test(ua) ? 'LINE' : /; wv\)/.test(ua) ? 'App 內建' :/FBAN|FBAV/.test(ua) ? 'Facebook' : /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : '';
+    const br = /Line\//.test(ua) ? 'LINE' : /\b(?:Barcelona|IABMV\/\d+)\b/i.test(ua) ? 'Meta' : /; wv\)/.test(ua) ? 'App 內建' : /FBAN|FBAV/.test(ua) ? 'Facebook' : /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : '';
     return br ? os + '・' + br : os;
   }
 
