@@ -388,6 +388,12 @@ function cleanTool(value) {
   return /^[a-z0-9-]{1,30}$/.test(v) ? v : '';
 }
 
+// Meta iPhone 內建瀏覽器（UA 帶 Barcelona 或 IABMV/數字）找不到原生橋接物件時丟出的錯誤
+function isMetaBridgeError(message, ua) {
+  return /\b(?:Barcelona|IABMV\/\d+)\b/i.test(ua) && /iPhone|iPad/i.test(ua)
+    && /undefined is not an object \(evaluating ['"]window\.webkit\.messageHandlers['"]\)/i.test(message);
+}
+
 function taipeiDay(date) {
   // en-CA 會輸出 YYYY-MM-DD
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
@@ -527,6 +533,13 @@ exports.notifyLine = onRequest({
     if (/^script error\.?$/i.test(msg) || src === ':0:0') {
       logger.info('[notifyLine] ignore opaque cross-origin js_error', { msg, src });
       res.status(200).send({ ok: true, ignored: 'opaque-script-error' });
+      return;
+    }
+    // Meta（Threads／FB／IG）iPhone 內建瀏覽器自己注入的 WebKit 橋接錯誤，不是本站程式出錯。
+    // 前端 v4.8.1 已擋，這裡再擋一次，給還在跑舊版快取的手機用。
+    if (isMetaBridgeError(msg, String(payload._ua || req.headers['user-agent'] || ''))) {
+      logger.info('[notifyLine] ignore Meta in-app bridge js_error', { msg: msg.substring(0, 120) });
+      res.status(200).send({ ok: true, ignored: 'meta-inapp-bridge' });
       return;
     }
   }

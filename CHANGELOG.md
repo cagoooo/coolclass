@@ -15,6 +15,7 @@
 ## [4.8.1] · 2026-12-01 · 修正 Meta iPhone 內建瀏覽器偵測與錯誤誤報
 
 ### Fixed
+- （後端，12/01 晚間補上）`notifyLine` 也略過 Meta iPhone 內建瀏覽器的 `window.webkit.messageHandlers` 橋接錯誤，還在跑舊版快取的手機送來時不再記進資料庫、不發通知，也不會算進每日戰報的「前端錯誤」。前端版本號不變，不會跳更新通知。
 - 偵測 Meta 新版 iPhone 內建瀏覽器的 `Barcelona`／`IABMV` 使用者代理標記，顯示「請改用瀏覽器開啟」引導。
 - 忽略 Meta 內建瀏覽器注入的 `window.webkit.messageHandlers` 橋接錯誤，避免把外部瀏覽器程式誤報成本站故障。
 
