@@ -843,9 +843,18 @@ async function drawCardToPng(card, prefix) {
   cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
 
-  // 解析背景色 / 文字色（CATS 提供 hex 字串）
-  const bg = cat.bg || '#2a1f4a';
-  const fg = cat.fg || '#ffd23f';
+  // Canvas 不支援直接使用 CSS 變數；先透過瀏覽器解析成實際顏色。
+  const resolveColor = (value, fallback) => {
+    const probe = document.createElement('span');
+    probe.style.color = fallback;
+    probe.style.color = value || fallback;
+    document.body.appendChild(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color || fallback;
+  };
+  const bg = resolveColor(cat.bg, '#2a1f4a');
+  const fg = resolveColor(cat.fg, '#ffd23f');
 
   // 1. 大底色（漸層）
   const grad = ctx.createLinearGradient(0, 0, 0, H);
@@ -984,11 +993,12 @@ function lighten(hex, amount) {
   // 真實使用 rgba 疊加更準，這裡用簡化版
   try {
     const m = hex.match(/^#([0-9a-f]{6})$/i);
-    if (!m) return hex;
-    const num = parseInt(m[1], 16);
-    let r = (num >> 16) & 255;
-    let g = (num >> 8) & 255;
-    let b = num & 255;
+    const rgb = hex.match(/^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)$/i);
+    if (!m && !rgb) return hex;
+    const num = m ? parseInt(m[1], 16) : 0;
+    let r = rgb ? Number(rgb[1]) : (num >> 16) & 255;
+    let g = rgb ? Number(rgb[2]) : (num >> 8) & 255;
+    let b = rgb ? Number(rgb[3]) : num & 255;
     r = Math.min(255, Math.round(r + (255 - r) * amount));
     g = Math.min(255, Math.round(g + (255 - g) * amount));
     b = Math.min(255, Math.round(b + (255 - b) * amount));
