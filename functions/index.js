@@ -253,9 +253,9 @@ async function postGoogleChat(webhookUrl, payload, logTag) {
       return { ok: false, message: null };
     }
     const data = await r.json().catch(() => ({}));
-    const message = (data && typeof data.name === 'string') ? data.name : null;
-    logger.info(`[${logTag}] google chat sent`, { message });
-    return { ok: true, message };
+    const chatMessage = (data && typeof data.name === 'string') ? data.name : null;
+    logger.info(`[${logTag}] google chat sent`, { chatMessage });
+    return { ok: true, message: chatMessage };
   } catch (e) {
     logger.warn(`[${logTag}] google chat exception`, { msg: e.message });
     return { ok: false, message: null };
