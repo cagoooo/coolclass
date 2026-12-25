@@ -9,7 +9,7 @@
  * Secrets (用 firebase functions:secrets:set 設定)：
  *   COOLCLASS_LINE_CHANNEL_ACCESS_TOKEN  ← LINE long-lived token
  *   COOLCLASS_LINE_ADMIN_USER_ID         ← 阿凱老師個人 LINE userId
- *   GOOGLE_CHAT_WEBHOOK_URL              ← Google Chat 空間 Webhook（與同專案其他函式共用）
+ *   SMALL_TOOLS_CHAT_WEBHOOK_URL         ← 小工具專屬 Google Chat 空間 Webhook（2026-12-25 起由共用聊天室遷出，不影響同專案其他應用）
  *
  * 2026-11-23 起：每個事件都另外寫進 Firestore（(default) 資料庫，集合一律 coolclass_ 前綴，
  * 不碰同專案 Message 應用的資料），Chat 只是通知、資料庫才是帳冊：
@@ -50,7 +50,7 @@ function fsMod() {
 
 const LINE_TOKEN = defineSecret('COOLCLASS_LINE_CHANNEL_ACCESS_TOKEN');
 const LINE_USER  = defineSecret('COOLCLASS_LINE_ADMIN_USER_ID');
-const GOOGLE_CHAT_WEBHOOK = defineSecret('GOOGLE_CHAT_WEBHOOK_URL');
+const SMALL_TOOLS_CHAT_WEBHOOK = defineSecret('SMALL_TOOLS_CHAT_WEBHOOK_URL');
 
 const APP_NAME = '教室小幫手';
 
@@ -235,12 +235,34 @@ function chatFields(card) {
   });
 }
 
-async function pushGoogleChat(webhookUrl, card) {
+async function postGoogleChat(webhookUrl, payload, logTag) {
   const url = (webhookUrl || '').trim();
   if (!url || url === 'DISABLED') {
-    logger.info('[notifyLine] GOOGLE_CHAT_WEBHOOK_URL not set, skip chat');
-    return false;
+    logger.info(`[${logTag}] SMALL_TOOLS_CHAT_WEBHOOK_URL not set, skip chat`);
+    return { ok: false, message: null };
   }
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(payload),
+    });
+    if (!r.ok) {
+      const t = await r.text().catch(() => '');
+      logger.warn(`[${logTag}] google chat failed`, { status: r.status, body: t.substring(0, 200) });
+      return { ok: false, message: null };
+    }
+    const data = await r.json().catch(() => ({}));
+    const message = (data && typeof data.name === 'string') ? data.name : null;
+    logger.info(`[${logTag}] google chat sent`, { message });
+    return { ok: true, message };
+  } catch (e) {
+    logger.warn(`[${logTag}] google chat exception`, { msg: e.message });
+    return { ok: false, message: null };
+  }
+}
+
+async function pushGoogleChatDetailed(webhookUrl, card) {
   const theme = CARD_THEMES[card.status] || CARD_THEMES.warning;
   const now = new Intl.DateTimeFormat('zh-TW', {
     timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit',
@@ -274,22 +296,12 @@ async function pushGoogleChat(webhookUrl, card) {
       },
     }],
   };
-  try {
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      body: JSON.stringify(payload),
-    });
-    if (!r.ok) {
-      const t = await r.text().catch(() => '');
-      logger.warn('[notifyLine] google chat failed', { status: r.status, body: t.substring(0, 200) });
-      return false;
-    }
-    return true;
-  } catch (e) {
-    logger.warn('[notifyLine] google chat exception', { msg: e.message });
-    return false;
-  }
+  return postGoogleChat(webhookUrl, payload, 'notifyLine');
+}
+
+async function pushGoogleChat(webhookUrl, card) {
+  const res = await pushGoogleChatDetailed(webhookUrl, card);
+  return res.ok;
 }
 
 // ===== LINE（只給錯誤卡片用）=====
@@ -502,7 +514,7 @@ exports.notifyLine = onRequest({
   region: 'asia-east1',
   cors: true,
   maxInstances: 5,  // 控制成本
-  secrets: [LINE_TOKEN, LINE_USER, GOOGLE_CHAT_WEBHOOK],
+  secrets: [LINE_TOKEN, LINE_USER, SMALL_TOOLS_CHAT_WEBHOOK],
 }, async (req, res) => {
   // CORS preflight 由 cors: true 處理
   if (req.method !== 'POST') {
@@ -565,7 +577,7 @@ exports.notifyLine = onRequest({
 
   // 1.5) 每週一早上 8 點後的第一個事件，順便發上週週報（一週只發一次）
   if (recorded) {
-    try { await maybeSendWeeklyReport(GOOGLE_CHAT_WEBHOOK.value()); }
+    try { await maybeSendWeeklyReport(SMALL_TOOLS_CHAT_WEBHOOK.value()); }
     catch (e) { logger.warn('[weekly] skipped', { msg: e.message }); }
   }
 
@@ -591,7 +603,7 @@ exports.notifyLine = onRequest({
 
   try {
     const [chat, line] = await Promise.all([
-      pushGoogleChat(GOOGLE_CHAT_WEBHOOK.value(), card),
+      pushGoogleChat(SMALL_TOOLS_CHAT_WEBHOOK.value(), card),
       sendLine ? pushLine(LINE_TOKEN.value().trim(), LINE_USER.value().trim(), card) : Promise.resolve(false),
     ]);
     logger.info('[notifyLine] sent', { event, recorded, chat, line, lineTried: sendLine });
@@ -725,17 +737,8 @@ async function sendReportToChat(webhookUrl, report, opts) {
       },
     }],
   };
-  try {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify(payload) });
-    if (!r.ok) {
-      logger.warn('[weekly] chat failed', { status: r.status, body: (await r.text().catch(() => '')).substring(0, 200) });
-      return false;
-    }
-    return true;
-  } catch (e) {
-    logger.warn('[weekly] chat exception', { msg: e.message });
-    return false;
-  }
+  const res = await postGoogleChat(webhookUrl, payload, 'weekly');
+  return res.ok;
 }
 
 // 不用排程器（Cloud Scheduler 要另外計費）：每週一早上 8 點後，第一個打開教室小幫手的事件順便發上週週報。
@@ -783,7 +786,7 @@ exports.coolclassStats = onRequest({
   region: 'asia-east1',
   cors: DASHBOARD_ORIGINS,
   maxInstances: 2,
-  secrets: [GOOGLE_CHAT_WEBHOOK],
+  secrets: [SMALL_TOOLS_CHAT_WEBHOOK],
 }, async (req, res) => {
   if (req.method !== 'POST') {
     res.status(405).send({ ok: false, error: 'POST only' });
@@ -801,16 +804,31 @@ exports.coolclassStats = onRequest({
   const today = taipeiDay(new Date());
 
   try {
+    if (action === 'testChat') {
+      const testCard = {
+        status: 'success',
+        title: '🧪 測試通知：已切換至小工具專屬聊天室',
+        appName: APP_NAME,
+        fields: [
+          { icon: '📮', label: '通知路線', value: '小工具專屬聊天室' },
+          { icon: '📋', label: '通知項目', value: '前端錯誤、回饋、每日戰報、週報' },
+        ],
+        footerNote: '僅作連線確認，不寫入統計資料',
+      };
+      const result = await pushGoogleChatDetailed(SMALL_TOOLS_CHAT_WEBHOOK.value(), testCard);
+      res.status(200).send({ ok: result.ok, sent: result.ok, message: result.message });
+      return;
+    }
     if (action === 'sendDaily') {
       const d = await buildDailyDigest(db, today);
-      const sent = await sendDailyDigest(GOOGLE_CHAT_WEBHOOK.value(), d, { preview: true });
+      const sent = await sendDailyDigest(SMALL_TOOLS_CHAT_WEBHOOK.value(), d, { preview: true });
       res.status(200).send({ ok: sent, sent });
       return;
     }
     if (action === 'sendReport') {
       // 手動預覽：最近 7 天（含今天）
       const report = await buildReport(db, addDays(today, -6), today);
-      const sent = await sendReportToChat(GOOGLE_CHAT_WEBHOOK.value(), report, { preview: true });
+      const sent = await sendReportToChat(SMALL_TOOLS_CHAT_WEBHOOK.value(), report, { preview: true });
       res.status(200).send({ ok: sent, sent });
       return;
     }
@@ -1000,24 +1018,15 @@ async function sendDailyDigest(webhookUrl, d, opts) {
       },
     }],
   };
-  try {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify(payload) });
-    if (!r.ok) {
-      logger.warn('[daily] chat failed', { status: r.status, body: (await r.text().catch(() => '')).substring(0, 200) });
-      return false;
-    }
-    return true;
-  } catch (e) {
-    logger.warn('[daily] chat exception', { msg: e.message });
-    return false;
-  }
+  const res = await postGoogleChat(webhookUrl, payload, 'daily');
+  return res.ok;
 }
 
 exports.coolclassDailyDigest = onSchedule({
   schedule: 'every day 21:00',
   timeZone: 'Asia/Taipei',
   region: 'asia-east1',
-  secrets: [GOOGLE_CHAT_WEBHOOK],
+  secrets: [SMALL_TOOLS_CHAT_WEBHOOK],
   memory: '256MiB',
   timeoutSeconds: 120,
 }, async () => {
@@ -1028,7 +1037,7 @@ exports.coolclassDailyDigest = onSchedule({
     logger.info('[daily] 今天沒有人使用，靜默略過', { day });
     return;
   }
-  const ok = await sendDailyDigest(GOOGLE_CHAT_WEBHOOK.value(), d);
+  const ok = await sendDailyDigest(SMALL_TOOLS_CHAT_WEBHOOK.value(), d);
   await db.collection('coolclass_meta').doc('daily_digest').set({
     lastDay: day, lastSentOk: ok, lastSentAt: FieldValue.serverTimestamp(), devices: d.devices,
   }, { merge: true });
