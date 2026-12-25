@@ -132,10 +132,12 @@
       <span class="tail">下載成 JSON 檔放雲端 / USB / 備份硬碟</span>
     </div>
     <p style="color:var(--muted);font-size:14px;margin:0 0 14px;">
-      建議<b>每週</b>匯出一次，存到 Google 雲端硬碟或 USB。檔名會自動帶上日期，方便管理多份備份。<br>換新電腦時，在新電腦打開這一頁按「選檔案還原」，所有工具的資料（含作品牆圖片）就會搬過去。
+      建議<b>每週</b>備份一次，存到 Google 雲端硬碟、自己的 LINE Keep 或 USB。檔名會自動帶上日期，方便管理多份備份。<br>
+      手機／平板老師按「<b>📤 傳給自己（LINE／雲端）</b>」，可以直接丟進自己的 LINE 或雲端硬碟，不用找下載資料夾！
     </p>
     <div class="btn-bar">
       <button class="btn primary lg" onclick="exportAll()">📥 立即下載全部備份</button>
+      <button class="btn g lg" id="btnShareBackup" onclick="shareBackupFile()">📤 傳給自己（LINE／雲端）</button>
       <button class="btn y" onclick="copyToClipboard()">📋 複製到剪貼簿</button>
     </div>
   </section>
@@ -426,23 +428,20 @@ async function buildBackupAsync() {
   return out;
 }
 
-async function exportAll() {
+async function buildBackupFilePack() {
   const data = await buildBackupAsync();
   const json = JSON.stringify(data, null, 2);
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
   const d = new Date();
   const ds = `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
   const r = data['akai_roster_v1'];
   const safeName = (r?.className || '班級').replace(/[\/\\:*?"<>|]/g, '_');
-  a.href = url;
-  a.download = `教室小幫手備份_${safeName}_${ds}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 500);
-  flash(`✓ 已下載 ${(json.length / 1024).toFixed(1)} KB 備份`);
+  const filename = `教室小幫手備份_${safeName}_${ds}.json`;
+  return { data, json, blob, filename };
+}
+
+function recordBackupSuccess(data, json) {
   if (window.AkaiMarkBackup) window.AkaiMarkBackup();  // v3.6：通知 sw-update 重置提醒
-  // v4.2：LINE 通知阿凱老師（有人在認真用 + 備份了）
   if (window.AkaiNotifyLine) {
     try {
       const tools = data._meta?.keysIncluded || [];
@@ -452,6 +451,47 @@ async function exportAll() {
       });
     } catch {}
   }
+}
+
+function triggerDownloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 500);
+}
+
+async function exportAll() {
+  const { data, json, blob, filename } = await buildBackupFilePack();
+  triggerDownloadBlob(blob, filename);
+  flash(`✓ 已下載 ${(json.length / 1024).toFixed(1)} KB 備份`);
+  recordBackupSuccess(data, json);
+}
+
+async function shareBackupFile() {
+  const { data, json, blob, filename } = await buildBackupFilePack();
+  try {
+    if (typeof File === 'function' && navigator.share && navigator.canShare) {
+      const file = new File([blob], filename, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: '教室小幫手備份檔',
+          text: `教室小幫手完整備份（${(json.length / 1024).toFixed(1)} KB），建議存到自己的 LINE Keep 或雲端硬碟`,
+          files: [file],
+        });
+        flash('✓ 備份檔已送出分享');
+        recordBackupSuccess(data, json);
+        return;
+      }
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;  // 使用者主動取消分享，不算失敗
+  }
+  // 桌機或不支援檔案分享的瀏覽器：自動改為下載並提示
+  triggerDownloadBlob(blob, filename);
+  flash('這台裝置不支援直接分享，已改下載備份檔（可拖進 LINE 或雲端硬碟）');
+  recordBackupSuccess(data, json);
 }
 
 async function copyToClipboard() {

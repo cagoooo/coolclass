@@ -132,7 +132,11 @@
         <div class="btn-bar">
           <button class="btn g" onclick="copyOutput()">📋 複製評語</button>
           <button class="btn b" onclick="saveCustom()">💾 存為自訂版本</button>
+          <button class="btn y" id="btnCopyAiPrompt" onclick="copyAiPrompt()">🤖 複製 AI 潤稿提示詞</button>
         </div>
+        <p style="font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.6;">
+          🔒 提示詞會自動隱藏學生真實姓名（改以「座號」代稱），可直接貼到 Gemini、ChatGPT 或評語工具潤稿，保護孩子隱私。
+        </p>
       </div>
     </section>
 
@@ -145,6 +149,7 @@
 
       <div class="btn-bar" style="margin-bottom:12px;">
         <button class="btn primary" onclick="generateAll()">🚀 全班一鍵生成</button>
+        <button class="btn b" id="btnCopyBatchAi" onclick="copyBatchAiPrompt()">🤖 複製全班 AI 提示詞</button>
         <button class="btn y" onclick="exportAll()">📊 匯出 CSV</button>
         <button class="btn r" onclick="clearAll()">🗑️ 清空草稿</button>
       </div>
@@ -162,7 +167,7 @@
     <div style="font-size:14px;line-height:1.8;color:var(--ink-soft);">
       <b>這是「樣板生成」不是 AI</b>：根據學生在 5 個工具（情緒打卡、出勤、積點、行為觀察、閱讀紀錄）的資料，挑句子組合成評語草稿。<br>
       <b>必要的潤飾</b>：生成後 <b>請手動編輯</b>加入你對該生獨特的觀察、家長關心的議題、給家長的建議。AI 樣板無法取代你對孩子的真實了解。<br>
-      <b>未來會加上 AI 模式</b>：接 Gemini API 後可以根據資料生成更個性化的評語（路線圖見 PROGRESS.md F1）。<br>
+      <b>搭配 AI 潤稿最省力</b>：點「<b>🤖 複製 AI 潤稿提示詞</b>」，系統會把該生在本站累積的紀錄整理成去識別化的提示詞（不帶真實姓名），貼到 Gemini、ChatGPT 或 <a href="https://cagoooo.github.io/Akai/" target="_blank" rel="noopener" style="font-weight:700;text-decoration:underline;">阿凱老師教育科技創新專區</a> 的評語工具即可快速潤飾成自然流暢的導師口吻。<br>
       <b>資料越多評語越準</b>：建議至少有情緒打卡 + 出勤資料才開始用，否則只能生成通用句型。
     </div>
   </section>
@@ -493,14 +498,116 @@ function updateWordCount() {
   document.getElementById('wordCount').textContent = `${text.length} 字`;
 }
 
+const STYLE_LABELS = {
+  warm: '溫暖鼓勵型（親切有溫度、看見孩子亮點）',
+  objective: '客觀描述型（具體陳述事實與表現、語氣中肯）',
+  growth: '成長導向型（強調這學期的進步與下學期潛力）',
+  encourage: '積極進取型（正向激勵、多肯定努力過程）',
+  formal: '制式正式型（端莊精簡、適合正式成績單）',
+};
+
+function copyTextSafe(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(() => true, () => legacyCopy(text));
+  }
+  return Promise.resolve(legacyCopy(text));
+}
+function legacyCopy(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch { return false; }
+}
+
+function summarizeFactsDeid(s) {
+  const facts = [];
+  if (s.emoCount > 0) facts.push(`情緒打卡 ${s.emoCount} 天（最常見：${s.emoTop || '多元'}）`);
+  if (s.atnRate !== null) facts.push(`出席率 ${Math.round(s.atnRate * 100)}%（出席 ${s.atnDays} 天）`);
+  if (s.points > 0) facts.push(`班級積點 ${s.points} 分`);
+  if (s.behaviorPos > 0 || s.behaviorNeg > 0) {
+    facts.push(`行為觀察：正向 ${s.behaviorPos} 次${s.behaviorNeg ? `、需多關心 ${s.behaviorNeg} 次` : ''}`);
+  }
+  if (s.readingCount > 0) facts.push(`閱讀紀錄 ${s.readingCount} 本書`);
+  return facts;
+}
+
+function sanitizeDraft(draft, realName, num) {
+  let clean = String(draft || '').trim();
+  if (!clean || clean.startsWith('點上方「生成評語草稿」') || clean.includes('尚無足夠資料生成評語')) return '';
+  if (realName && realName !== `${num} 號`) {
+    clean = clean.split(realName).join('這位同學');
+  }
+  return clean;
+}
+
+function buildStudentAiPrompt(num, style, len, draftText) {
+  const s = analyzeStudent(num);
+  const facts = summarizeFactsDeid(s);
+  const cleanDraft = sanitizeDraft(draftText, s.name, num);
+  const lines = [
+    '你是一位臺灣國小導師，請幫我把以下學生的本學期觀察資料潤飾成自然、有溫度、像真人老師寫的學期評語（繁體中文、避免空泛套話與過度浮誇的 AI 味）。',
+    '',
+    `【學生代稱】${num} 號同學（為保護隱私已省略姓名，評語中用「你」或「孩子」稱呼即可）`,
+    `【期望文風】${STYLE_LABELS[style] || STYLE_LABELS.warm}`,
+    `【字數範圍】約 ${len} 字左右`,
+    '【本學期累積資料】',
+    facts.length ? facts.map(f => `- ${f}`).join('\n') : '- （目前尚無系統紀錄，請依下方老師補充或給我 2 個通用溫暖範例讓我修改）',
+  ];
+  if (cleanDraft) {
+    lines.push('', '【目前草稿／老師補充】', cleanDraft);
+  }
+  lines.push('', '請提供 2 個不同角度的潤稿版本，方便我直接複製貼到成績系統後再微調。');
+  return lines.join('\n');
+}
+
+async function copyAiPrompt() {
+  const draft = document.getElementById('output').textContent.trim();
+  const prompt = buildStudentAiPrompt(currentNum, currentStyle, currentLen, draft);
+  const ok = await copyTextSafe(prompt);
+  flash(ok ? `✓ 已複製 ${currentNum} 號的去識別 AI 提示詞` : '複製失敗，請手動複製');
+}
+
+async function copyBatchAiPrompt() {
+  const r = getRoster();
+  const total = r.count || 30;
+  const items = [];
+  for (let n = 1; n <= total; n++) {
+    const s = analyzeStudent(n);
+    const facts = summarizeFactsDeid(s);
+    const draft = sanitizeDraft(state.batch[n], s.name, n);
+    if (!facts.length && !draft) continue;
+    let entry = `- ${n} 號：${facts.join('、') || '無系統紀錄'}`;
+    if (draft) entry += `｜草稿：${draft}`;
+    items.push(entry);
+  }
+  if (!items.length) {
+    flash('目前全班還沒有累積資料或草稿可整理喔');
+    return;
+  }
+  const prompt = [
+    '你是一位臺灣國小導師，請依序幫我把以下各座號學生的觀察資料，寫成自然親切、不重複套話的學期評語（繁體中文，已去識別化僅保留座號）。',
+    `【期望文風】${STYLE_LABELS[currentStyle] || STYLE_LABELS.warm}`,
+    `【每位字數】約 ${currentLen} 字左右`,
+    '【輸出格式】請用「座號｜評語」一行一位輸出，方便我核對後貼回成績系統。',
+    '',
+    '【全班學生資料】',
+    ...items,
+  ].join('\n');
+  const ok = await copyTextSafe(prompt);
+  flash(ok ? `✓ 已複製全班 ${items.length} 位學生的去識別 AI 提示詞` : '複製失敗');
+}
+
 async function copyOutput() {
   const text = document.getElementById('output').textContent.trim();
-  try {
-    await navigator.clipboard.writeText(text);
-    flash('✓ 評語已複製');
-  } catch {
-    alert('複製失敗');
-  }
+  const ok = await copyTextSafe(text);
+  flash(ok ? '✓ 評語已複製' : '複製失敗');
 }
 
 function saveCustom() {

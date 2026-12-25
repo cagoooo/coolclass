@@ -197,6 +197,7 @@
       <button class="btn orange" onclick="clearNames()">🧹 清空姓名</button>
       <button class="btn" onclick="exportRoster()">📤 匯出 JSON</button>
       <button class="btn" onclick="importRoster()">📥 匯入 JSON</button>
+      <a class="btn g" href="backup.html" style="text-decoration:none;">💾 備份全部資料</a>
       <button class="btn r" onclick="resetAll()" style="margin-left:auto;">🔄 全部重置</button>
     </div>
   </section>
@@ -311,7 +312,9 @@ function saveAll() {
   current.count = parseInt(document.getElementById('studentCount').value) || 30;
   AkaiRoster.save(current);
   render();
-  flash('✓ 已存檔');
+  const namedCount = Object.keys(current.names || {}).length;
+  const neverBackedUp = !localStorage.getItem('akai_last_backup_v1');
+  flash(namedCount >= 5 && neverBackedUp ? '✓ 已存檔！建議順手按下方「備份全部資料」留一份保險' : '✓ 已存檔');
 }
 
 function clearNames() {

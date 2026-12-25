@@ -938,12 +938,13 @@ exports.coolclassStats = onRequest({
 
     const from30 = addDays(today, -29);
     const from7 = addDays(today, -6);
-    const [dailyMap, allDevSnap, fbSnap, evSnap, devSnap, metaSnap, dailyMetaSnap] = await Promise.all([
+    const [dailyMap, allDevSnap, fbSnap, errSnap, devSnap, metaSnap, dailyMetaSnap] = await Promise.all([
       loadDaily(db, from30, today),
       // 一次讀取所有裝置的精簡欄位，以準確過濾歷史爬蟲裝置並統計真人指標
       db.collection('coolclass_devices').select('firstDay', 'lastDay', 'lastUa', 'events', 'onboarded', 'hasRoster', 'inApp', 'everInApp').get(),
       db.collection('coolclass_feedback').orderBy('at', 'desc').limit(50).get(),
-      db.collection('coolclass_events').orderBy('at', 'desc').limit(400).get(),
+      // 獨立查詢前端錯誤事件，避免被大量 tool_open 擠出清單，並統計錯誤排行
+      db.collection('coolclass_events').where('event', '==', 'js_error').limit(500).get(),
       db.collection('coolclass_devices').orderBy('lastSeen', 'desc').limit(120).get(),
       db.collection('coolclass_meta').doc('weekly_report').get(),
       db.collection('coolclass_meta').doc('daily_digest').get(),
@@ -1013,12 +1014,52 @@ exports.coolclassStats = onRequest({
       });
     });
 
-    const errors = [];
-    evSnap.forEach((doc) => {
-      const e = doc.data();
-      if (e.event !== 'js_error' || errors.length >= 20) return;
-      errors.push({ at: tsToIso(e.at), page: e.page, message: (e.detail || {}).message, source: (e.detail || {}).source, ua: e.ua });
+    const allErrors = [];
+    const rankMap = new Map();
+    errSnap.forEach((doc) => {
+      const e = doc.data() || {};
+      if (isBotUa(e.ua) || (e.device && botIds.has(e.device))) return;
+      const msg = String((e.detail || {}).message || '（無錯誤訊息）').trim();
+      const atIso = tsToIso(e.at);
+      const day = e.day || (atIso ? atIso.slice(0, 10) : '');
+      const page = e.page || '—';
+      const source = (e.detail || {}).source || '—';
+      allErrors.push({ at: atIso, day, page, message: msg, source, ua: e.ua || '' });
+
+      let grp = rankMap.get(msg);
+      if (!grp) {
+        grp = { message: msg, total: 0, count30: 0, count7: 0, devices: new Set(), firstDay: day, lastDay: day, pages: {}, sources: {} };
+        rankMap.set(msg, grp);
+      }
+      grp.total++;
+      if (day >= from30) grp.count30++;
+      if (day >= from7) grp.count7++;
+      if (e.device) grp.devices.add(e.device);
+      if (day && (!grp.firstDay || day < grp.firstDay)) grp.firstDay = day;
+      if (day && (!grp.lastDay || day > grp.lastDay)) grp.lastDay = day;
+      grp.pages[page] = (grp.pages[page] || 0) + 1;
+      grp.sources[source] = (grp.sources[source] || 0) + 1;
     });
+    allErrors.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+    const errors = allErrors.slice(0, 20).map(({ at, page, message, source, ua }) => ({ at, page, message, source, ua }));
+    const topKey = (obj) => {
+      const entries = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]);
+      return entries.length ? entries[0][0] : '—';
+    };
+    const errorRank = [...rankMap.values()]
+      .sort((a, b) => (b.count30 - a.count30) || (b.total - a.total) || String(b.lastDay || '').localeCompare(String(a.lastDay || '')))
+      .slice(0, 15)
+      .map(g => ({
+        message: g.message,
+        total: g.total,
+        count30: g.count30,
+        count7: g.count7,
+        devices: g.devices.size,
+        firstDay: g.firstDay || null,
+        lastDay: g.lastDay || null,
+        topPage: topKey(g.pages),
+        topSource: topKey(g.sources),
+      }));
 
     const devices = [];
     devSnap.forEach((doc) => {
@@ -1059,6 +1100,7 @@ exports.coolclassStats = onRequest({
       tools30: mapTools(sum30.topTools),
       feedback,
       errors,
+      errorRank,
       devices,
       weekly: metaSnap.exists ? {
         lastWeekStart: metaSnap.data().lastWeekStart || null,

@@ -252,7 +252,17 @@
     </section>
 
     <section class="block">
-      <div class="block-head"><div class="step">5</div><h2>最近的前端錯誤</h2><span class="tail">最多 20 筆</span></div>
+      <div class="block-head"><div class="step">🔥</div><h2>前端錯誤排行</h2><span class="tail" id="errRankTail">依錯誤訊息彙整</span></div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>#</th><th>錯誤訊息</th><th>近 7 天</th><th>近 30 天</th><th>累計</th><th>影響裝置</th><th>常見頁面</th><th>最後出現</th></tr></thead>
+          <tbody id="errRankBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="block-head"><div class="step">5</div><h2>最近的前端錯誤明細</h2><span class="tail">最多 20 筆</span></div>
       <div class="tbl-wrap">
         <table class="tbl">
           <thead><tr><th>時間</th><th>頁面</th><th>錯誤訊息</th><th>位置</th></tr></thead>
@@ -287,7 +297,7 @@
     <p class="site-credit">Made with <span class="site-credit__heart" aria-label="愛心">❤️</span> by
       <a href="https://cagoooo.github.io/Akai/" target="_blank" rel="noopener noreferrer" class="site-credit__author">阿凱老師</a>
       <span class="footer-school"><span class="footer-dot" aria-hidden="true">・</span>桃園市龍潭區石門國民小學</span></p>
-    <p class="version-tag">儀表板 v1.0</p>
+    <p class="version-tag">儀表板 v1.2</p>
   </div>
 </footer>
 
@@ -453,7 +463,26 @@
       ? `近 30 天活躍的 <b>${act}</b> 台裝置中，<b>${bk}</b> 台備份過（${pct}%），<b style="color:var(--r)">${act - bk}</b> 台還沒有備份。<br>還沒備份的老師一旦換電腦或清除瀏覽器資料，班級資料就救不回來；首頁和每 14 天的提醒會請他們備份。`
       : '還沒有活躍裝置的資料。';
 
-    // 錯誤
+    // 錯誤排行
+    const er = data.errorRank || [];
+    const e7 = er.reduce((s, x) => s + (x.count7 || 0), 0);
+    const eAll = er.reduce((s, x) => s + (x.total || 0), 0);
+    $('errRankTail').textContent = e7 === 0
+      ? (eAll ? `✅ 近 7 天零錯誤（歷史累計 ${eAll} 次）` : '✅ 目前零錯誤')
+      : `⚠️ 近 7 天 ${e7} 次（累計 ${eAll} 次）`;
+    $('errRankBody').innerHTML = er.length ? er.map((x, idx) => `
+      <tr>
+        <td data-label="排行"><b>#${idx + 1}</b></td>
+        <td data-label="錯誤訊息" class="err-msg">${esc(x.message)}</td>
+        <td data-label="近 7 天">${x.count7 ? `<b style="color:var(--r)">${esc(x.count7)}</b>` : '0'}</td>
+        <td data-label="近 30 天">${esc(x.count30 || 0)}</td>
+        <td data-label="累計"><b>${esc(x.total || 0)}</b></td>
+        <td data-label="影響裝置">${esc(x.devices || 0)} 台</td>
+        <td data-label="常見頁面"><span class="chip">${esc(x.topPage || '—')}</span></td>
+        <td data-label="最後出現">${esc(md(x.lastDay))}</td>
+      </tr>`).join('') : '<tr><td colspan="8" class="empty">✅ 目前沒有任何前端錯誤紀錄。</td></tr>';
+
+    // 錯誤明細
     $('errBody').innerHTML = data.errors.length ? data.errors.map(e => `
       <tr>
         <td data-label="時間">${esc(fmtTime(e.at))}</td>
