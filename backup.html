@@ -375,8 +375,8 @@ async function renderSummary() {
   rows.sort((a, b) => b.size - a.size);
   const empty = KEYS_INFO.filter(i => !present.has(i.key) && i.key !== 'akai_onboarded_v1');
   table.innerHTML = rows.map(r =>
-    `<tr><td>${escapeHtml(r.name)}${r.summary ? `<br><span style="color:var(--mute-2);font-size:11px;">${escapeHtml(r.summary)}</span>` : ''}</td><td>${(r.size / 1024).toFixed(1)} KB</td></tr>`).join('') +
-    (empty.length ? `<tr><td colspan="2" style="opacity:.5;font-size:12px;">還沒有資料：${empty.map(i => escapeHtml(i.name)).join('、')}</td></tr>` : '');
+    `<tr><td>${escapeHtml(r.name)}${r.summary ? `<br><span style="color:#d6c9ef;font-size:12px;">${escapeHtml(r.summary)}</span>` : ''}</td><td>${(r.size / 1024).toFixed(1)} KB</td></tr>`).join('') +
+    (empty.length ? `<tr><td colspan="2" style="padding-top:10px;"><details style="color:#efe8ff;font-size:13px;"><summary style="cursor:pointer;font-weight:700;color:#ffd23f;">另有 ${empty.length} 個工具尚無資料（點此展開清單）</summary><div style="margin-top:8px;line-height:1.75;color:#e5dafc;">${empty.map(i => escapeHtml(i.name)).join('、')}</div></details></td></tr>` : '');
   document.getElementById('totalKB').textContent = (totalBytes / 1024).toFixed(1);
   const badge = document.getElementById('toolCountBadge');
   if (badge) badge.textContent = `目前 ${rows.length} 項資料都會備份`;

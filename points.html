@@ -66,16 +66,17 @@
   .stu .score.minus { color: var(--r); }
   .stu .score.zero { color: var(--mute-2); }
   .stu .bar {
-    display: flex; gap: 4px; margin-top: 8px; justify-content: center;
+    display: flex; gap: 6px; margin-top: 8px; justify-content: center;
   }
   .stu .bar button {
     border: 2px solid var(--ink);
     background: #fff;
-    width: 36px; height: 32px;
+    min-width: 42px; height: 40px;
+    padding: 0 8px;
     border-radius: var(--rad-sm);
     cursor: pointer; font-weight: 900;
     box-shadow: 2px 2px 0 var(--ink);
-    font-family: inherit; font-size: 14px;
+    font-family: inherit; font-size: 16px;
     color: var(--ink);
   }
   .stu .bar button:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
@@ -130,8 +131,8 @@
     .stu .num { font-size: 11px; }
     .stu .name { font-size: 15px; margin: 2px 0 6px; }
     .stu .score { font-size: 36px; }
-    .stu .bar { gap: 3px; }
-    .stu .bar button { width: 30px; height: 28px; font-size: 13px; box-shadow: 2px 2px 0 var(--ink); }
+    .stu .bar { gap: 5px; }
+    .stu .bar button { flex: 1; min-width: 36px; height: 40px; padding: 0 4px; font-size: 15px; box-shadow: 2px 2px 0 var(--ink); }
     .stu .last { font-size: 9px; margin-top: 3px; }
 
     /* 小組榜：1 欄 */
@@ -204,7 +205,8 @@
       box-shadow: 3px 3px 0 var(--ink);
     }
     .mode-pick button {
-      padding: 8px 16px;
+      min-height: 40px;
+      padding: 9px 16px;
       border: none;
       background: #fff;
       cursor: pointer;

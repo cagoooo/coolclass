@@ -18,15 +18,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Fraunces:opsz,ital,wght@9..144,1,500;9..144,1,900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="crayon.css">
 <style>
-  .student-select { display: grid; grid-template-columns: 60px 1fr auto auto; gap: 10px; align-items: center; margin-bottom: 14px; }
-  .student-select select { padding: 8px 10px; border: 2px solid var(--ink); border-radius: 8px; font-family: inherit; font-weight: 700; }
-  .student-select input { padding: 8px 10px; border: 2px solid var(--ink); border-radius: 8px; font-family: inherit; }
+  .student-select { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .student-select select { min-width: 96px; min-height: 42px; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; font-family: inherit; font-weight: 700; font-size: 14px; background: #fff; color: var(--ink); }
+  .student-select input { flex: 1 1 140px; min-width: 0; min-height: 42px; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; font-family: inherit; font-size: 14px; }
+  .student-select .data-status { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 13px; padding: 6px 12px; border-radius: 999px; background: var(--paper-2); border: 1.5px solid var(--ink); color: var(--muted); }
 
   .stats-pill { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; padding: 10px 14px; background: var(--paper-2); border: 2px dashed var(--ink); border-radius: 12px; font-size: 13px; }
   .stats-pill .pill { background: #fff; border: 1.5px solid var(--ink); border-radius: 999px; padding: 4px 12px; font-weight: 700; }
 
   .style-pick { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
-  .style-pick button { padding: 6px 14px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; cursor: pointer; font-family: inherit; font-weight: 700; font-size: 13px; }
+  .style-pick button { min-height: 40px; padding: 8px 15px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; cursor: pointer; font-family: inherit; font-weight: 700; font-size: 13.5px; color: var(--ink); }
   .style-pick button.on { background: var(--p); color: #fff; }
 
   .eval-output {
@@ -90,10 +91,9 @@
       </div>
 
       <div class="student-select">
-        <select id="numSel"></select>
-        <input type="text" id="nameInp" placeholder="姓名（會自動帶名單）">
-        <span style="font-size:13px;color:var(--muted);">資料：</span>
-        <span style="font-size:13px;font-weight:700;" id="dataAvail">—</span>
+        <select id="numSel" aria-label="選擇座號"></select>
+        <input type="text" id="nameInp" placeholder="姓名（會自動帶名單）" aria-label="學生姓名">
+        <span class="data-status">資料：<strong id="dataAvail">—</strong></span>
       </div>
 
       <div class="stats-pill" id="statsPill">

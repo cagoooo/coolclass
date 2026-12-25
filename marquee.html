@@ -140,8 +140,8 @@
   .msg-item .toggle { cursor: pointer; width: 20px; height: 20px; flex-shrink: 0; }
   .msg-item .del {
     background: var(--ink); color: #fff; border: none;
-    width: 24px; height: 24px; border-radius: 50%;
-    cursor: pointer; font-size: 12px;
+    width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+    cursor: pointer; font-size: 14px;
     display: flex; align-items: center; justify-content: center;
   }
   .msg-item .del:hover { background: var(--r); }
@@ -151,11 +151,11 @@
   }
   .add-row input { flex: 1; }
 
-  .templates { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .templates { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   .templates button {
     background: var(--y); border: 2px dashed var(--ink);
-    padding: 6px 12px; border-radius: 999px;
-    cursor: pointer; font-family: inherit; font-size: 12px;
+    min-height: 38px; padding: 8px 14px; border-radius: 999px;
+    cursor: pointer; font-family: inherit; font-size: 13px;
     color: var(--ink); font-weight: 700;
   }
   .templates button:hover { background: var(--ink); color: var(--y); }
@@ -247,7 +247,7 @@
 
   .quick-cd {
     background: var(--y); border: 2px dashed var(--ink);
-    padding: 6px 12px; border-radius: 999px;
+    min-height: 38px; padding: 8px 14px; border-radius: 999px;
     cursor: pointer; font-family: inherit; font-size: 13px;
     color: var(--ink); font-weight: 700;
   }
@@ -287,7 +287,7 @@
     .setting-row { gap: 8px; flex-wrap: wrap; }
     .setting-row label { width: auto; font-size: 12px; }
     .theme-pick button { width: 36px; height: 36px; }
-    .quick-cd { font-size: 11px; padding: 4px 8px; }
+    .quick-cd { font-size: 13px; min-height: 38px; padding: 6px 12px; }
     .action-row { gap: 8px; }
     .action-row button { padding: 10px 14px; font-size: 13px; }
   }

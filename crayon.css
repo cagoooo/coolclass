@@ -109,7 +109,7 @@ code { font-family: 'Space Grotesk', ui-monospace, monospace; font-size: .92em; 
 .wrap.narrow { max-width: 980px; }
 .wrap.wide   { max-width: 1500px; }
 @media (max-width: 720px) {
-  .wrap { padding: 20px 18px 60px; }
+  .wrap { padding: 20px 18px 86px; }
 }
 
 /* ====================================================== */
@@ -681,29 +681,36 @@ html[data-theme="dark"] .picker button { border-color: var(--ink); }
    ============================================================ */
 .akai-tweaks-fab {
   position: fixed;
-  bottom: 20px; right: 20px;
-  width: 52px; height: 52px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px)); right: 16px;
+  width: 46px; height: 46px;
   border-radius: 50%;
   background: var(--ink);
   color: var(--y);
   border: 3px solid var(--ink);
-  font-size: 22px;
+  font-size: 20px;
   cursor: pointer;
-  box-shadow: 4px 4px 0 var(--y);
-  z-index: 90;
+  box-shadow: 3px 3px 0 var(--y);
+  z-index: 9999;
   transition: transform .15s, box-shadow .15s;
   font-family: inherit;
   display: flex; align-items: center; justify-content: center;
 }
 .akai-tweaks-fab:hover {
   transform: translate(-2px, -2px) rotate(-8deg);
-  box-shadow: 6px 6px 0 var(--y);
+  box-shadow: 5px 5px 0 var(--y);
+}
+@media (max-width: 600px) {
+  .akai-tweaks-fab {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)); right: 12px;
+    width: 44px; height: 44px;
+    font-size: 19px;
+  }
 }
 
 .akai-tweaks {
   position: fixed;
-  bottom: 84px; right: 20px;
-  width: min(340px, calc(100vw - 40px));
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px)); right: 16px;
+  width: min(340px, calc(100vw - 32px));
   background: #fff;
   border: 3px solid var(--ink);
   border-radius: 22px;

@@ -106,44 +106,47 @@
     s.id = 'akai-nav-style';
     s.textContent = `
       .akai-nav-fab {
-        position: fixed; right: 20px;
-        width: 52px; height: 52px;
+        position: fixed;
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        width: 46px; height: 46px;
         border-radius: 50%;
         background: var(--ink, #2a1f4a);
         color: var(--y, #ffd23f);
         border: 3px solid var(--ink, #2a1f4a);
-        font-size: 20px;
+        font-size: 19px;
         cursor: pointer;
-        box-shadow: 4px 4px 0 var(--ink, #2a1f4a);
+        box-shadow: 3px 3px 0 var(--ink, #2a1f4a);
         z-index: 9999;
         display: flex; align-items: center; justify-content: center;
         transition: transform .15s ease, box-shadow .15s ease, opacity .25s ease;
         font-family: inherit;
       }
       .akai-nav-fab:hover {
-        transform: translate(-2px, -2px) rotate(-6deg);
-        box-shadow: 6px 6px 0 var(--y, #ffd23f);
+        transform: translate(-2px, -2px);
+        box-shadow: 5px 5px 0 var(--y, #ffd23f);
       }
-      .akai-nav-fab:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink, #2a1f4a); }
+      .akai-nav-fab:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink, #2a1f4a); }
 
-      .akai-nav-top  { bottom: 84px; opacity: 0; pointer-events: none; }
+      /* 右下單排停靠（從右到左：🎨 視覺微調 → 🧭 工具導航 → 💬 回報問題），不再往上疊四層遮住內容 */
+      .akai-nav-menu { right: 72px; }
+      .akai-nav-top  { right: 16px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); opacity: 0; pointer-events: none; }
       .akai-nav-top.show { opacity: 1; pointer-events: auto; }
-      .akai-nav-menu { bottom: 148px; }
       .akai-nav-feedback {
-        bottom: 212px; width: auto; min-height: 48px; height: auto;
-        padding: 10px 16px; border-radius: 999px;
+        right: 128px;
+        width: auto; height: 46px; min-height: 46px;
+        padding: 0 14px; border-radius: 999px;
         background: #ffd23f; color: #2a1f4a;
-        font-size: 15px; font-weight: 800; text-decoration: none;
-        white-space: nowrap;
+        font-size: 14px; font-weight: 800; text-decoration: none;
+        white-space: nowrap; gap: 4px;
       }
       .akai-nav-feedback:focus-visible { outline: 3px solid #1967d2; outline-offset: 4px; }
 
       /* 面板 */
       .akai-nav-panel {
         position: fixed;
-        bottom: 84px; right: 20px;
-        width: min(380px, calc(100vw - 40px));
-        max-height: calc(100vh - 120px);
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px)); right: 16px;
+        width: min(380px, calc(100vw - 32px));
+        max-height: calc(100vh - 110px);
         background: var(--paper, #fff8e8);
         border: 3px solid var(--ink, #2a1f4a);
         border-radius: 16px;
@@ -242,9 +245,14 @@
       .akai-nav-foot {
         padding: 10px 14px;
         border-top: 2px dashed var(--ink, #2a1f4a);
-        font-size: 11px;
-        color: var(--ink, #2a1f4a); opacity: .6;
-        text-align: center;
+        font-size: 12px;
+        color: var(--ink, #2a1f4a);
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      }
+      .akai-nav-foot a {
+        background: #ffd23f; color: #2a1f4a;
+        border: 2px solid #2a1f4a; border-radius: 999px;
+        padding: 4px 12px; font-weight: 800; text-decoration: none;
       }
 
       /* 列印時隱藏 */
@@ -252,15 +260,16 @@
         .akai-nav-fab, .akai-nav-panel { display: none !important; }
       }
 
-      /* 手機 RWD */
-      @media (max-width: 480px) {
-        .akai-nav-fab { width: 46px; height: 46px; font-size: 18px; right: 14px; }
-        .akai-nav-top { bottom: 72px; }
-        .akai-nav-menu { bottom: 128px; }
-        .akai-nav-feedback { bottom: 184px; width: auto; height: auto; min-height: 46px; font-size: 15px; }
+      /* 手機 RWD：底部單排緊湊 44px 圓鈕，不遮住頁面卡片與按鈕 */
+      @media (max-width: 600px) {
+        .akai-nav-fab { width: 44px; height: 44px; font-size: 18px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+        .akai-nav-menu { right: 64px; }
+        .akai-nav-feedback { right: 116px; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
+        .akai-nav-feedback .fb-lbl { display: none; }
+        .akai-nav-top { right: 12px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
         .akai-nav-panel {
-          right: 14px; bottom: 72px;
-          width: calc(100vw - 28px);
+          right: 12px; bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+          width: calc(100vw - 24px);
         }
         .akai-nav-grid { grid-template-columns: 1fr; }
       }
@@ -283,7 +292,8 @@
       </div>
       <div class="akai-nav-body" id="akai-nav-body"></div>
       <div class="akai-nav-foot">
-        共 32 工具 · 點選即跳轉
+        <span style="opacity:.7;">共 32 工具 · 點選即跳轉</span>
+        <a href="feedback.html">💬 回報問題</a>
       </div>
     `;
 
@@ -395,7 +405,8 @@
       feedback.className = 'akai-nav-fab akai-nav-feedback';
       feedback.id = 'akai-nav-feedback';
       feedback.href = 'feedback.html';
-      feedback.textContent = '💬 回報問題';
+      feedback.innerHTML = '<span>💬</span><span class="fb-lbl"> 回報問題</span>';
+      feedback.title = '回報問題或提供使用建議';
       feedback.setAttribute('aria-label', '回報問題或提供使用建議');
       document.body.appendChild(feedback);
     }

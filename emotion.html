@@ -129,14 +129,12 @@
   /* 統計 */
   .stat-row {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 12px;
     margin-bottom: 16px;
   }
-  @media (max-width: 720px) {
-    .stat-row { grid-template-columns: repeat(5, 1fr); gap: 8px; }
-  }
   .mini-stat {
+    min-width: 0;
     border: 3px solid var(--ink);
     border-radius: var(--rad-sm);
     padding: 12px 8px;
@@ -144,7 +142,7 @@
     box-shadow: 3px 3px 0 var(--ink);
   }
   .mini-stat .face { font-size: 28px; line-height: 1; }
-  .mini-stat .lbl  { font-size: 11px; font-weight: 700; margin-top: 4px; }
+  .mini-stat .lbl  { font-size: 12px; font-weight: 700; margin-top: 4px; }
   .mini-stat .cnt  {
     font-family: 'Fraunces', serif;
     font-style: italic;
@@ -152,6 +150,13 @@
     font-size: 26px;
     line-height: 1;
     margin-top: 4px;
+  }
+  @media (max-width: 600px) {
+    .stat-row { gap: 6px; }
+    .mini-stat { padding: 8px 3px; border-width: 2.5px; box-shadow: 2px 2px 0 var(--ink); }
+    .mini-stat .face { font-size: 22px; }
+    .mini-stat .lbl  { font-size: 11px; }
+    .mini-stat .cnt  { font-size: 20px; }
   }
   .mini-stat[data-mood="happy"]   { background: var(--y); color: var(--ink); }
   .mini-stat[data-mood="angry"]   { background: var(--r); color: #fff; }
@@ -204,18 +209,17 @@
     .num-btn { min-height: 60px !important; font-size: 20px !important; }
     .num-btn .name-tag { font-size: 9px !important; }
 
-    /* 情緒大按鈕：mobile 一律 64px face + 12px label */
-    .emo-grid { gap: 8px; }
-    .emo-grid { grid-template-columns: repeat(5, 1fr); }
-    .emo-btn { padding: 10px 4px; }
-    .emo-btn .face { font-size: 36px; }
-    .emo-btn .label { font-size: 12px; letter-spacing: 1px; }
+    /* 情緒大按鈕：手機 5 欄等寬且不超出 390px */
+    .emo-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+    .emo-btn { min-width: 0; padding: 10px 2px; border-width: 2.5px; box-shadow: 2px 2px 0 var(--ink); }
+    .emo-btn .face { font-size: 30px; margin-bottom: 6px; }
+    .emo-btn .label { font-size: 12px; letter-spacing: 0; }
 
-    /* 統計列：5 欄改成 2 欄式（每行 2-3 個情緒） */
-    .stat-row { grid-template-columns: repeat(5, 1fr); gap: 6px; }
-    .mini-stat { padding: 8px 4px; }
+    /* 統計列：5 欄等寬且不溢出 */
+    .stat-row { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+    .mini-stat { min-width: 0; padding: 8px 3px; border-width: 2.5px; box-shadow: 2px 2px 0 var(--ink); }
     .mini-stat .face { font-size: 22px; }
-    .mini-stat .lbl { font-size: 10px; }
+    .mini-stat .lbl { font-size: 11px; }
     .mini-stat .cnt { font-size: 20px; }
 
     /* 打卡牆 sticky：縮小 */

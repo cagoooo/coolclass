@@ -112,8 +112,9 @@
       linear-gradient(45deg, transparent 49%, var(--ink) 49% 51%, transparent 51%) 0 0/10px 10px;
     opacity: .35;
   }
-  .bg-deco .squig-1 { top: 200px; left: 8%; transform: rotate(-10deg); }
+  .bg-deco .squig-1 { top: 260px; left: 8%; transform: rotate(-10deg); opacity: .18; }
   .bg-deco .squig-2 { top: 60%; right: 6%; transform: rotate(15deg); }
+  @media (max-width: 600px) { .bg-deco .squig-1 { display: none; } }
 
   /* ====================================================== */
   /* 頁面寬度容器                                           */
@@ -774,7 +775,7 @@
     .tools.core, .tools.classroom, .tools.setup { grid-template-columns: 1fr; }
     .stats { grid-template-columns: 1fr 1fr; }
     /* v3.2：再細調 */
-    .wrap { padding: 14px 14px 50px; }
+    .wrap { padding: 14px 14px 86px; }
     .topbar { flex-direction: column; align-items: flex-start; }
     .brand .mark { width: 44px; height: 44px; font-size: 22px; box-shadow: 3px 3px 0 var(--r); }
     .brand .name h1 { font-size: 18px; }
@@ -809,24 +810,88 @@
   .fav-btn {
     position: absolute;
     top: 8px; right: 8px;
-    width: 30px; height: 30px;
+    width: 38px; height: 38px;
     border: 2px solid var(--ink);
     border-radius: 50%;
-    background: rgba(255, 255, 255, .92);
+    background: rgba(255, 255, 255, .94);
     cursor: pointer;
-    font-size: 14px;
+    font-size: 16px;
     z-index: 3;
     padding: 0;
     display: flex; align-items: center; justify-content: center;
     transition: transform .12s ease, box-shadow .12s ease;
-    box-shadow: 1px 1px 0 var(--ink);
+    box-shadow: 2px 2px 0 var(--ink);
     line-height: 1;
   }
   .fav-btn:hover {
-    transform: scale(1.1) rotate(-8deg);
-    box-shadow: 2px 2px 0 var(--ink);
+    transform: scale(1.08) rotate(-6deg);
+    box-shadow: 3px 3px 0 var(--ink);
   }
   .fav-btn.on { background: var(--y); }
+
+  /* ===== 🔍 首頁工具搜尋與分類篩選（v4.11） ===== */
+  .tool-finder {
+    margin: 26px 0 8px;
+    padding: 16px 18px;
+    background: #fff;
+    border: 3px solid var(--ink);
+    border-radius: 20px;
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+  html[data-theme="dark"] .tool-finder { background: var(--paper-2); }
+  .tf-top {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .tf-input-wrap {
+    flex: 1 1 240px; position: relative; display: flex; align-items: center;
+  }
+  .tf-input {
+    width: 100%; min-height: 44px;
+    padding: 10px 38px 10px 14px;
+    border: 2.5px solid var(--ink); border-radius: 999px;
+    font: inherit; font-size: 15px; font-weight: 700;
+    background: var(--paper); color: var(--ink);
+    outline: none;
+  }
+  .tf-input:focus { background: #fff; box-shadow: 3px 3px 0 var(--y); }
+  html[data-theme="dark"] .tf-input:focus { background: var(--paper); }
+  .tf-clear {
+    position: absolute; right: 8px;
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 0; background: var(--ink); color: var(--paper);
+    font-size: 12px; font-weight: 900; cursor: pointer;
+    display: none; align-items: center; justify-content: center;
+  }
+  .tf-clear.show { display: flex; }
+  .tf-count {
+    font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap;
+  }
+  .tf-cats {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;
+  }
+  .tf-cat {
+    min-height: 40px; padding: 7px 14px;
+    border: 2px solid var(--ink); border-radius: 999px;
+    background: #fff; color: var(--ink);
+    font: inherit; font-size: 13.5px; font-weight: 700;
+    cursor: pointer; white-space: nowrap;
+    transition: transform .1s, background .15s;
+  }
+  .tf-cat:hover { transform: translate(-1px, -1px); box-shadow: 2px 2px 0 var(--ink); }
+  .tf-cat.on { background: var(--ink); color: var(--y); box-shadow: 2px 2px 0 var(--y); }
+  html[data-theme="dark"] .tf-cat { background: var(--paper); }
+  html[data-theme="dark"] .tf-cat.on { background: var(--y); color: #15102e; }
+  .tf-empty {
+    display: none; text-align: center; padding: 32px 18px; margin: 18px 0;
+    background: #fff; border: 3px dashed var(--ink); border-radius: 20px;
+  }
+  .tf-empty.show { display: block; }
+  .tf-empty button {
+    margin-top: 12px; min-height: 42px; padding: 8px 20px;
+    border: 2.5px solid var(--ink); border-radius: 999px;
+    background: var(--y); color: var(--ink); font: inherit; font-weight: 800; cursor: pointer;
+  }
+  .tool-hidden { display: none !important; }
 
   #favs-section {
     margin: 22px 0 28px;
@@ -900,7 +965,9 @@
     #favs-grid { grid-template-columns: repeat(2, 1fr); }
     .fav-card { font-size: 13px; padding: 10px 12px; }
     .fav-card .ic { font-size: 18px; }
-    .fav-btn { width: 26px; height: 26px; font-size: 12px; }
+    .fav-btn { width: 40px; height: 40px; font-size: 16px; }
+    .tool-finder { padding: 12px 14px; }
+    .tf-cats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
   }
 </style>
 <!-- 共用主題系統（dark mode / accent / deco / flat 由 tweaks.js 控制） -->
@@ -1029,8 +1096,33 @@
     <div id="favs-grid"></div>
   </section>
 
+  <!-- ===== 🔍 快速找工具（搜尋＋分類篩選） ===== -->
+  <section class="tool-finder" id="tools-all" aria-label="快速找工具">
+    <div class="tf-top">
+      <div class="tf-input-wrap">
+        <input type="search" id="toolSearch" class="tf-input" placeholder="🔍 快速找工具（例：座位、評語、計時、抽籤、備份）…" autocomplete="off" aria-label="搜尋工具名稱或功能">
+        <button type="button" id="toolSearchClear" class="tf-clear" aria-label="清除搜尋">✕</button>
+      </div>
+      <span class="tf-count" id="toolCount">顯示全部工具</span>
+    </div>
+    <div class="tf-cats" id="toolCats" role="tablist" aria-label="工具分類篩選">
+      <button type="button" class="tf-cat on" data-cat="all">✨ 全部工具</button>
+      <button type="button" class="tf-cat" data-cat="core">🌅 晨間基礎</button>
+      <button type="button" class="tf-cat" data-cat="class">📚 課堂控場</button>
+      <button type="button" class="tf-cat" data-cat="manage">🏆 班級學生</button>
+      <button type="button" class="tf-cat" data-cat="daily">🪑 老師日常</button>
+      <button type="button" class="tf-cat" data-cat="extra">🧰 教學與設定</button>
+    </div>
+  </section>
+  <div class="tf-empty" id="toolEmpty">
+    <div style="font-size:32px;">🤔</div>
+    <div style="font-weight:900;font-size:17px;margin-top:6px;">找不到符合的工具</div>
+    <div style="font-size:14px;color:var(--muted);margin-top:4px;">換個關鍵字試試，或點下方按鈕看全部工具</div>
+    <button type="button" id="toolResetBtn">顯示全部工具</button>
+  </div>
+
   <!-- ===== 五大核心工具 ===== -->
-  <div class="sec-title" id="tools-all">
+  <div class="sec-title" data-cat="core">
     <div class="num">A</div>
     <h2>
       五大核心工具
@@ -1038,7 +1130,7 @@
     </h2>
     <div class="line"></div>
   </div>
-  <div class="tools core">
+  <div class="tools core" data-cat="core">
     <a class="tool red" href="emotion.html">
       <span class="num-tag">01</span>
       <h3>情緒打卡牆</h3>
@@ -1087,7 +1179,7 @@
   </div>
 
   <!-- ===== 三個課堂活動工具 ===== -->
-  <div class="sec-title">
+  <div class="sec-title" data-cat="class">
     <div class="num">B</div>
     <h2>
       課堂活動工具
@@ -1095,7 +1187,7 @@
     </h2>
     <div class="line"></div>
   </div>
-  <div class="tools classroom">
+  <div class="tools classroom" data-cat="class">
     <a class="tool pink" href="picker.html">
       <span class="num-tag">06</span>
       <h3>隨機抽號</h3>
@@ -1126,7 +1218,7 @@
   </div>
 
   <!-- ===== 進階工具 ===== -->
-  <div class="sec-title">
+  <div class="sec-title" data-cat="manage">
     <div class="num">B+</div>
     <h2>
       進階工具
@@ -1134,7 +1226,7 @@
     </h2>
     <div class="line"></div>
   </div>
-  <div class="tools classroom">
+  <div class="tools classroom" data-cat="manage">
     <a class="tool yellow" href="bell.html">
       <span class="num-tag">09</span>
       <h3>上下課鈴聲</h3>
@@ -1165,7 +1257,7 @@
   </div>
 
   <!-- v3.3 新工具卡（C/D 階段） -->
-  <div class="tools classroom" style="margin-top:14px;">
+  <div class="tools classroom" style="margin-top:14px;" data-cat="manage">
     <a class="tool purple" href="student.html">
       <span class="num-tag">12</span>
       <h3>學生個人成長報告</h3>
@@ -1196,7 +1288,7 @@
   </div>
 
   <!-- v3.4 新工具：互動 + 班級文化 -->
-  <div class="tools classroom" style="margin-top:14px;">
+  <div class="tools classroom" style="margin-top:14px;" data-cat="manage">
     <a class="tool orange" href="lottery.html">
       <span class="num-tag">15</span>
       <h3>萬用抽籤箱</h3>
@@ -1227,7 +1319,7 @@
   </div>
 
   <!-- v3.5 新工具：老師日常 ×9 -->
-  <div class="sec-title">
+  <div class="sec-title" data-cat="daily">
     <div class="num">D</div>
     <h2>
       老師日常工具
@@ -1235,7 +1327,7 @@
     </h2>
     <div class="line"></div>
   </div>
-  <div class="tools classroom">
+  <div class="tools classroom" data-cat="daily">
     <a class="tool blue" href="seating.html">
       <span class="num-tag">18</span>
       <h3>🪑 座位表</h3>
@@ -1261,7 +1353,7 @@
       <div class="ft"><span class="chip">每日勾選</span><span class="arr">→</span></div>
     </a>
   </div>
-  <div class="tools classroom" style="margin-top:14px;">
+  <div class="tools classroom" style="margin-top:14px;" data-cat="daily">
     <a class="tool purple" href="contact.html">
       <span class="num-tag">22</span>
       <h3>📞 親師溝通記錄</h3>
@@ -1287,7 +1379,7 @@
       <div class="ft"><span class="chip">校外必帶</span><span class="arr">→</span></div>
     </a>
   </div>
-  <div class="tools setup" style="margin-top:14px;">
+  <div class="tools setup" style="margin-top:14px;" data-cat="daily">
     <a class="tool cream" href="lesson.html">
       <span class="num-tag" style="background:var(--ink);color:var(--y);">26</span>
       <h3>📚 教案備忘</h3>
@@ -1297,7 +1389,7 @@
   </div>
 
   <!-- ===== v4.0 新工具六件套 ===== -->
-  <div class="sec-title" style="margin-top:34px;">
+  <div class="sec-title" style="margin-top:34px;" data-cat="extra">
     <div class="num" style="background:var(--g);">F</div>
     <h2>
       v4.0 新工具六件套
@@ -1305,7 +1397,7 @@
     </h2>
     <div class="line"></div>
   </div>
-  <div class="tools classroom">
+  <div class="tools classroom" data-cat="extra">
     <a class="tool green" href="reading.html">
       <span class="num-tag">27</span>
       <h3>📖 閱讀紀錄表</h3>
@@ -1325,7 +1417,7 @@
       <div class="ft"><span class="chip">教育部表格</span><span class="arr">→</span></div>
     </a>
   </div>
-  <div class="tools classroom" style="margin-top:14px;">
+  <div class="tools classroom" style="margin-top:14px;" data-cat="extra">
     <a class="tool purple" href="metronome.html">
       <span class="num-tag">30</span>
       <h3>🎵 節拍器 + 律動</h3>
@@ -1344,16 +1436,10 @@
       <p>Web Speech 即時辨識中文、純本機處理、匯出 Markdown。</p>
       <div class="ft"><span class="chip">家訪議題</span><span class="arr">→</span></div>
     </a>
-    <a class="tool cream" href="qr.html">
-      <span class="num-tag" style="background:var(--ink);color:var(--y);">📱</span>
-      <h3>QR Code 工具</h3>
-      <p>產生所有工具的 QR code，印 A4 貼公佈欄。</p>
-      <div class="ft"><span class="chip">推廣用</span><span class="arr">→</span></div>
-    </a>
   </div>
 
   <!-- 額外連結（情緒歷史 + 備份 + QR） -->
-  <div class="tools setup" style="margin-top:14px;">
+  <div class="tools setup" style="margin-top:14px;" data-cat="extra">
     <a class="tool pink" href="emotion-history.html">
       <span class="num-tag" style="background:var(--ink);color:var(--y);">📈</span>
       <h3>情緒打卡歷史</h3>
@@ -1384,7 +1470,7 @@
   </div>
 
   <!-- ===== v4.1 推廣 + 進階輔助 ===== -->
-  <div class="sec-title" style="margin-top:34px;">
+  <div class="sec-title" style="margin-top:34px;" data-cat="extra">
     <div class="num" style="background:var(--p);">G</div>
     <h2>
       v4.1 推廣與進階輔助
@@ -1392,7 +1478,7 @@
     </h2>
     <div class="line"></div>
   </div>
-  <div class="tools classroom">
+  <div class="tools classroom" data-cat="extra">
     <a class="tool green" href="tutorial.html">
       <span class="num-tag">📘</span>
       <h3>32 工具教學總覽</h3>
@@ -1414,7 +1500,7 @@
   </div>
 
   <!-- ===== 設定 ===== -->
-  <div class="sec-title">
+  <div class="sec-title" data-cat="extra">
     <div class="num">C</div>
     <h2>
       設定與說明
@@ -1422,7 +1508,7 @@
     </h2>
     <div class="line"></div>
   </div>
-  <div class="tools setup">
+  <div class="tools setup" data-cat="extra">
     <a class="tool cream" href="roster.html">
       <span class="num-tag" style="background:var(--ink);color:var(--y);">＊</span>
       <h3>班級名單設定</h3>
@@ -1534,6 +1620,8 @@ if (!window.AkaiRoster) {
     hasRoster = !!(r && (String(r.className || '').trim() || Object.keys(r.names || {}).some(k => String(r.names[k] || '').trim())));
   } catch { hasRoster = false; }
   if (!hasRoster) {
+    const pill = document.getElementById('rosterPill');
+    if (pill) pill.style.display = 'none';
     set('info', '👥', '第一步：設定班級名單（約 1 分鐘）',
       dataKeys
         ? '設定後，情緒打卡、抽號、分組、座位表都會顯示學生姓名，不只是「3 號」。'
@@ -1541,6 +1629,8 @@ if (!window.AkaiRoster) {
       '設定班級名單 →', 'roster.html', !dataKeys);
     return;
   }
+  const pillShow = document.getElementById('rosterPill');
+  if (pillShow) pillShow.style.display = '';
   const days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null;
   const where = `你有 ${dataKeys} 項班級資料，只存在這台電腦的瀏覽器裡。`;
   if (days === null) set('danger', '⚠️', '還沒有備份過！', where + '換電腦或清除瀏覽器資料就會不見，建議現在備份一次。', '立即備份 →');
@@ -1793,6 +1883,74 @@ window.addEventListener('storage', (e) => {
     renderFavSection();
   }
 });
+
+// ===== 🔍 首頁工具即時搜尋與分類篩選（v4.11） =====
+(function initToolFinder() {
+  const inp = document.getElementById('toolSearch');
+  const clearBtn = document.getElementById('toolSearchClear');
+  const countEl = document.getElementById('toolCount');
+  const emptyEl = document.getElementById('toolEmpty');
+  const resetBtn = document.getElementById('toolResetBtn');
+  const catBtns = document.querySelectorAll('#toolCats .tf-cat');
+  const grids = [...document.querySelectorAll('.tools[data-cat]')];
+  const titles = [...document.querySelectorAll('.sec-title[data-cat]')];
+  if (!inp || !grids.length) return;
+
+  let activeCat = 'all';
+  const totalTools = grids.reduce((s, g) => s + g.querySelectorAll('a.tool').length, 0);
+
+  function applyFilter() {
+    const q = inp.value.trim().toLowerCase();
+    clearBtn.classList.toggle('show', q.length > 0);
+    let shown = 0;
+    const catVisible = {};
+    grids.forEach(grid => {
+      const cat = grid.dataset.cat;
+      const catMatch = activeCat === 'all' || cat === activeCat;
+      let gridShown = 0;
+      grid.querySelectorAll('a.tool').forEach(card => {
+        const hay = (card.textContent + ' ' + (card.getAttribute('href') || '')).toLowerCase();
+        const ok = catMatch && (!q || hay.includes(q));
+        card.classList.toggle('tool-hidden', !ok);
+        if (ok) { gridShown++; shown++; }
+      });
+      grid.classList.toggle('tool-hidden', gridShown === 0);
+      if (gridShown > 0) catVisible[cat] = true;
+    });
+    // 隱藏沒有任何可見卡片的分類標題（每個標題對應它後面緊鄰的區塊群組）
+    titles.forEach(t => {
+      let next = t.nextElementSibling;
+      let anyGridShown = false;
+      while (next && !next.classList.contains('sec-title')) {
+        if (next.classList.contains('tools') && !next.classList.contains('tool-hidden')) {
+          anyGridShown = true;
+          break;
+        }
+        next = next.nextElementSibling;
+      }
+      t.classList.toggle('tool-hidden', !anyGridShown);
+    });
+    emptyEl.classList.toggle('show', shown === 0);
+    countEl.textContent = (activeCat === 'all' && !q)
+      ? `共 ${totalTools} 張工具卡`
+      : `找到 ${shown} / ${totalTools} 張`;
+  }
+
+  inp.addEventListener('input', applyFilter);
+  clearBtn.addEventListener('click', () => { inp.value = ''; applyFilter(); inp.focus(); });
+  resetBtn.addEventListener('click', () => {
+    inp.value = '';
+    activeCat = 'all';
+    catBtns.forEach(b => b.classList.toggle('on', b.dataset.cat === 'all'));
+    applyFilter();
+  });
+  catBtns.forEach(b => b.addEventListener('click', () => {
+    activeCat = b.dataset.cat;
+    catBtns.forEach(x => x.classList.toggle('on', x === b));
+    applyFilter();
+  }));
+  applyFilter();
+})();
 </script>
 
 </body>
