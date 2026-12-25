@@ -7,6 +7,18 @@
 
 ---
 
+## [4.9.0] · 2026-12-25 · 爬蟲過濾、32 工具分享圖與圖示、WebView 引導、每日全天戰報與錯誤節流
+
+### Added
+- 補齊 PNG 圖示 `apple-touch-icon.png`（180×180）、`icon-192.png`、`icon-512.png`，並同步寫入全站 `<link rel="apple-touch-icon">`、`manifest.json` 與 `sw.js` 離線快取，改善 iPhone 加入主畫面圖示。
+- 內建瀏覽器引導（`inapp-escape.js`）新增 Android WebView（`; wv)`）偵測與「📋 複製網址」按鈕，方便 iPhone Meta／Threads 或無法自動跳轉的環境改用 Safari／Chrome。
+- 後端 `js_error` 即時通知加上每種錯誤每天第 1 次、之後每滿 10 次通知（一天最多 8 種）的頻率保護，資料仍完整留底不遺漏。
+
+### Changed
+- 前後端（`line-notify.js`、`functions/index.js`）全面過濾爬蟲與自動化程式（`HeadlessChrome`、`ExaSearchBot`、`navigator.webdriver` 等），儀表板與戰報亦自動排除歷史爬蟲裝置。
+- 重新產製 32 個免費小工具版本的 `og-image.png`，全站 41 頁同步更新社群分享描述與 `?v=` 快取雜湊。
+- 每日戰報排程改為每天早上 07:30 彙整「昨天全天」使用狀況（含 transaction 去重防重複發送，無人使用時也送出正常運作心跳）。
+
 ## [4.8.2] · 2026-12-01 · 增加常駐問題回報入口
 
 ### Changed

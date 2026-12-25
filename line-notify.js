@@ -43,8 +43,19 @@
     return true;
   }
 
+  const BOT_UA_RE = /bot\b|crawl|spider|slurp|ExaSearch|HeadlessChrome|Playwright|Puppeteer|Selenium|Lighthouse|PageSpeed|Google-InspectionTool|BingPreview|facebookexternalhit|Bytespider|GPTBot|ClaudeBot|Ahrefs|Semrush/i;
+
+  function isAutomatedBrowser() {
+    try {
+      if (navigator.webdriver === true) return true;
+      if (BOT_UA_RE.test(navigator.userAgent || '')) return true;
+    } catch {}
+    return false;
+  }
+
   function isDisabled() {
     if (!ENDPOINT) return true;
+    if (isAutomatedBrowser()) return true;
     try {
       if (localStorage.getItem('akai_line_off') === '1') return true;
     } catch {}

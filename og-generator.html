@@ -123,14 +123,14 @@
 
 <script>
 const TOOLS = [
+  { emoji: '⏱️', label: '計時器' },
+  { emoji: '🏆', label: '積點榜' },
   { emoji: '😊', label: '情緒打卡' },
-  { emoji: '📝', label: 'To-Do' },
-  { emoji: '🌈', label: '能量卡' },
-  { emoji: '📋', label: '出勤表' },
   { emoji: '📢', label: '跑馬燈' },
   { emoji: '🎯', label: '抽號' },
-  { emoji: '⏱️', label: '計時器' },
-  { emoji: '👥', label: '分組' },
+  { emoji: '🌈', label: '能量卡' },
+  { emoji: '🪑', label: '座位表' },
+  { emoji: '✍️', label: '評語生成' },
 ];
 
 async function draw() {
@@ -211,7 +211,7 @@ async function draw() {
   // 副標
   ctx.fillStyle = '#6a5a8e';
   ctx.font = '700 28px "Noto Sans TC", sans-serif';
-  ctx.fillText('老師的每日課堂工具 · 8 個小工具', cardX + 130, cardY + 160);
+  ctx.fillText('老師的每日課堂工具 · 32 個免費小工具', cardX + 130, cardY + 160);
 
   // 中間：8 個工具 emoji grid
   const gridStartX = cardX + 50;

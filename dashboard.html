@@ -9,6 +9,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#ff97c5">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Fraunces:opsz,ital,wght@9..144,1,500;9..144,1,900&display=swap" rel="stylesheet">
@@ -207,7 +208,7 @@
       <div class="x-labels" id="xlabels"></div>
       <div class="legend"><span><i style="background:#9cc0ff"></i>之前就用過的裝置</span><span><i style="background:var(--orange)"></i>當天第一次出現的新裝置</span><span><i style="border:2px dashed var(--ink)"></i>今天</span></div>
       <div class="day-detail" id="dayDetail">點一根長條，看那一天的細節。</div>
-      <p class="note">「裝置」是指一個瀏覽器：同一位老師用兩台電腦會算 2 台；清掉瀏覽器資料後會被當成新裝置。2026-11-23 晚上 8 點以前的資料沒有存過（舊日誌顯示 11/17～11/23 約有 67 台裝置完成首次引導）。</p>
+      <p class="note" id="chartNote">「裝置」是指一個瀏覽器：同一位老師用兩台電腦會算 2 台；清掉瀏覽器資料後會被當成新裝置。2026-11-23 晚上 8 點以前的資料沒有存過（舊日誌顯示 11/17～11/23 約有 67 台裝置完成首次引導）。</p>
     </section>
 
     <section class="block">
@@ -274,7 +275,7 @@
     <ul class="footer-points">
       <li><span class="fp-icon">🔒</span><div><strong>只有管理者看得到</strong><small>要輸入管理金鑰，後端驗證後才給資料</small></div></li>
       <li><span class="fp-icon">🙈</span><div><strong>不收學生資料</strong><small>只統計匿名裝置與工具名稱，學生名單留在老師電腦</small></div></li>
-      <li><span class="fp-icon">📮</span><div><strong>每天戰報＋每週週報</strong><small>每晚 9 點一則、每週一早上一則，發到 Google Chat</small></div></li>
+      <li><span class="fp-icon">📮</span><div><strong>每天戰報＋每週週報</strong><small>每天早上 7:30 報昨天全天、每週一早上發週報到專屬聊天室</small></div></li>
     </ul>
     <nav class="footer-links" aria-label="快速連結">
       <a class="footer-link" href="index.html">🏠 回主頁</a>
@@ -373,6 +374,9 @@
     $('kpis').innerHTML = kpis.map(([c, l, n, h]) =>
       `<div class="kpi ${c}"><div class="lbl">${esc(l)}</div><div class="num">${esc(n)}</div><div class="hint">${esc(h)}</div></div>`).join('');
 
+    const botNote = t.botDevicesFiltered ? `已自動過濾爬蟲與自動化程式（歷史累計濾除 ${t.botDevicesFiltered} 台）。` : '已自動過濾爬蟲與自動化程式。';
+    $('chartNote').textContent = botNote + '「裝置」是指一個瀏覽器：同一位老師用兩台電腦會算 2 台；清掉瀏覽器資料後會被當成新裝置。2026-11-23 晚上 8 點以前的資料沒有存過（舊日誌顯示 11/17～11/23 約有 67 台裝置完成首次引導）。';
+
     // 每日長條圖
     const max = Math.max(1, ...data.days.map(d => d.devices));
     $('chart').innerHTML = data.days.map((d, i) => {
@@ -460,8 +464,8 @@
 
     // 今日戰報＋週報
     const dd = data.daily;
-    const dailyLine = '📈 <b>今日戰報</b>：每天晚上 9 點發一則（當天沒人使用就不發）。' +
-      (dd && dd.lastSentAt ? `最近一次是 ${esc(fmtTime(dd.lastSentAt))}，${dd.lastSentOk ? '✅ 成功' : '⚠️ 失敗'}。` : '還沒發過。') + '<br>';
+    const dailyLine = '📈 <b>每日戰報（全天）</b>：每天早上 7:30 報昨天全天（送到小工具專屬聊天室，沒人用也會報一句系統正常）。' +
+      (dd && dd.lastSentAt ? `最近一次是 ${esc(fmtTime(dd.lastSentAt))}（統計 ${esc(dd.lastDay || '—')}），${dd.lastSentOk ? '✅ 成功' : '⚠️ 失敗'}。` : '還沒發過。') + '<br>';
     const w = data.weekly;
     $('weeklyInfo').innerHTML = dailyLine + '📮 <b>每週週報</b>：' + (!w
       ? '週報旗標還沒建立。下一個老師打開教室小幫手時會自動建立，下週一早上 8 點後開始發。'

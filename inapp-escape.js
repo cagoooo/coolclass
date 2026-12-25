@@ -18,7 +18,8 @@
   var ua = navigator.userAgent || '';
   var isLine = /\bLine\//i.test(ua);
   var isMetaInApp = /\b(?:Barcelona|IABMV\/\d+)\b/i.test(ua);
-  var isOtherInApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|MicroMessenger|KAKAOTALK/i.test(ua) || isMetaInApp;
+  var isWebView = /;\s*wv\)/i.test(ua);
+  var isOtherInApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|MicroMessenger|KAKAOTALK/i.test(ua) || isMetaInApp || isWebView;
   if (!isLine && !isOtherInApp) return;
   var isAndroid = /Android/i.test(ua);
   window.AkaiInApp = isLine ? 'line'
@@ -26,7 +27,8 @@
       : /Messenger/i.test(ua) ? 'messenger'
         : /MicroMessenger/i.test(ua) ? 'wechat'
           : /KAKAOTALK/i.test(ua) ? 'kakao'
-            : isMetaInApp ? 'meta' : 'facebook');
+            : isMetaInApp ? 'meta'
+              : /FBAN|FBAV|FB_IAB/i.test(ua) ? 'facebook' : 'webview');
 
   // ===== 這台（這個 App 裡）有沒有班級資料 =====
   var NOT_DATA = ['akai_device_id_v1', 'akai_notify_queue_v1', 'akai_tool_open_v1', 'akai_dash_key_v1', 'akai_line_off',
@@ -120,21 +122,25 @@
         : window.AkaiInApp === 'messenger' ? 'Messenger'
           : window.AkaiInApp === 'wechat' ? '微信'
             : window.AkaiInApp === 'kakao' ? 'KakaoTalk'
-              : window.AkaiInApp === 'meta' ? 'Meta 內建瀏覽器' : 'Facebook');
+              : window.AkaiInApp === 'meta' ? 'Meta 內建瀏覽器'
+                : window.AkaiInApp === 'webview' ? 'App 內建瀏覽器' : 'Facebook');
+    var inAppLabel = /內建瀏覽器$/.test(appName) ? appName : (appName + ' 的內建瀏覽器');
     var ext = externalUrl(location.href);
     var btn = 'display:block;width:100%;box-sizing:border-box;margin:10px 0 0;padding:14px 18px;border-radius:999px;font-size:17px;font-weight:800;text-decoration:none;text-align:center;border:0;cursor:pointer;font-family:inherit;';
     var html;
     if (hasData) {
       html = '<div style="font-size:48px;">📦</div>'
         + '<h4 style="font-weight:900;font-size:21px;margin:10px 0 8px;">把班級資料搬到瀏覽器</h4>'
-        + '<p style="font-size:15px;line-height:1.75;color:#cbd5e1;margin:0;">你的班級資料目前存在 <b style="color:#fbbf24;">' + appName + ' 的內建瀏覽器</b>裡，' + appName + ' 清除快取時可能會不見，也不能下載備份。<br>按下面的按鈕，資料會跟著搬到手機的瀏覽器。</p>'
+        + '<p style="font-size:15px;line-height:1.75;color:#cbd5e1;margin:0;">你的班級資料目前存在 <b style="color:#fbbf24;">' + inAppLabel + '</b>裡，清除快取時可能會不見，也不能下載備份。<br>按下面的按鈕，資料會跟著搬到手機的瀏覽器。</p>'
         + (ext || !isLine ? '<button type="button" id="inapp-move" style="' + btn + 'background:#22c55e;color:#052e16;">📦 搬到瀏覽器（約 10 秒）</button>' : '')
         + '<p id="inapp-move-msg" style="font-size:14px;line-height:1.7;color:#94a3b8;margin:10px 0 0;">搬過去後，在瀏覽器的「備份與還原」頁按「貼上搬家資料」就完成了。</p>';
     } else {
       html = '<div style="font-size:48px;">🌐</div>'
         + '<h4 style="font-weight:900;font-size:21px;margin:10px 0 8px;">請改用瀏覽器開啟</h4>'
-        + '<p style="font-size:15px;line-height:1.75;color:#cbd5e1;margin:0;">你目前在 <b style="color:#fbbf24;">' + appName + ' 的內建瀏覽器</b>裡。教室小幫手的班級資料存在瀏覽器裡，在這裡用的話，換個方式打開就看不到了。</p>'
-        + (ext ? '<a id="inapp-open-browser" href="' + ext.replace(/"/g, '&quot;') + '" style="' + btn + 'background:#22c55e;color:#052e16;">' + (isLine ? '用手機瀏覽器開啟' : '用 Chrome 開啟') + '</a>' : '');
+        + '<p style="font-size:15px;line-height:1.75;color:#cbd5e1;margin:0;">你目前在 <b style="color:#fbbf24;">' + inAppLabel + '</b>裡。教室小幫手的班級資料存在瀏覽器裡，在這裡用的話，換個方式打開就看不到了。</p>'
+        + (ext ? '<a id="inapp-open-browser" href="' + ext.replace(/"/g, '&quot;') + '" style="' + btn + 'background:#22c55e;color:#052e16;">' + (isLine ? '用手機瀏覽器開啟' : '用 Chrome 開啟') + '</a>' : '')
+        + '<button type="button" id="inapp-copy-url" style="' + btn + (ext ? 'background:#334155;color:#f8fafc;font-size:15px;' : 'background:#38bdf8;color:#082f49;') + '">📋 複製網址（貼到 Safari／Chrome）</button>'
+        + '<p id="inapp-copy-msg" style="font-size:13px;line-height:1.6;color:#94a3b8;margin:8px 0 0;min-height:1.4em;"></p>';
     }
     html += '<p style="font-size:14px;line-height:1.7;color:#cbd5e1;margin:14px 0 0;">' + (ext ? '按了沒反應的話，' : '') + '請點右上／右下角「<b>⋯</b>」→「<b style="color:#4ade80;">用預設瀏覽器開啟</b>」。</p>'
       + '<button type="button" id="inapp-stay" style="' + btn + 'background:transparent;color:#cbd5e1;border:1px solid #475569;font-size:14px;font-weight:600;padding:10px 18px;margin-top:16px;">先留在這裡繼續使用</button>';
@@ -151,6 +157,20 @@
       try { sessionStorage.setItem('akai_inapp_stay', '1'); } catch (e) { /* 忽略 */ }
       d.remove();
     };
+    var copyUrlBtn = document.getElementById('inapp-copy-url');
+    if (copyUrlBtn) {
+      copyUrlBtn.onclick = function () {
+        var cmsg = document.getElementById('inapp-copy-msg');
+        copyText(location.href).then(function (ok) {
+          if (ok) {
+            copyUrlBtn.textContent = '✅ 網址已複製';
+            if (cmsg) cmsg.textContent = '請打開手機的 Safari 或 Chrome，貼上網址就能正常保存班級資料！';
+          } else if (cmsg) {
+            cmsg.textContent = '無法自動複製，請點右上／右下角「⋯」→「用預設瀏覽器開啟」。';
+          }
+        });
+      };
+    }
     var moveBtn = document.getElementById('inapp-move');
     if (moveBtn) {
       moveBtn.onclick = function () {

@@ -406,6 +406,55 @@ function isMetaBridgeError(message, ua) {
     && /undefined is not an object \(evaluating ['"]window\.webkit\.messageHandlers['"]\)/i.test(message);
 }
 
+// 爬蟲與自動化程式過濾（避免搜尋引擎爬蟲、HeadlessChrome 灌水活躍裝置與戰報）
+const BOT_UA_RE = /bot\b|crawl|spider|slurp|ExaSearch|HeadlessChrome|Playwright|Puppeteer|Selenium|Lighthouse|PageSpeed|Google-InspectionTool|BingPreview|facebookexternalhit|Bytespider|GPTBot|ClaudeBot|Ahrefs|Semrush|curl\/|wget\/|python-requests|python-urllib|Go-http-client|Scrapy|PhantomJS/i;
+function isBotUa(ua) {
+  return BOT_UA_RE.test(String(ua || ''));
+}
+
+// 錯誤即時通知頻率控制：同類錯誤每天第 1 次、之後每滿 10 次通知，每天最多 8 種不同錯誤
+const ERROR_REPEAT_EVERY = 10;
+const ERROR_MAX_CODES_PER_DAY = 8;
+function errorSignature(message) {
+  const crypto = require('crypto');
+  const norm = String(message || '').replace(/\s+/g, ' ').trim().slice(0, 160).toLowerCase() || 'empty';
+  return crypto.createHash('sha256').update(norm).digest('hex').slice(0, 12);
+}
+async function checkErrorThrottle(db, day, message) {
+  const sig = errorSignature(message);
+  const ref = db.collection('coolclass_meta').doc(`error_throttle_${day}`);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.exists ? (snap.data() || {}) : {};
+    const counts = { ...(data.counts || {}) };
+    const alerted = Array.isArray(data.alertedKeys) ? [...data.alertedKeys] : [];
+    const next = (Number(counts[sig]) || 0) + 1;
+    counts[sig] = next;
+    const alreadyAlerted = alerted.includes(sig);
+    let shouldNotify = false;
+    let reason = 'throttled';
+    if (next === 1) {
+      if (alerted.length < ERROR_MAX_CODES_PER_DAY) {
+        alerted.push(sig);
+        shouldNotify = true;
+        reason = 'first';
+      } else {
+        reason = 'max-codes-per-day';
+      }
+    } else if (next % ERROR_REPEAT_EVERY === 0 && alreadyAlerted) {
+      shouldNotify = true;
+      reason = 'milestone';
+    }
+    tx.set(ref, {
+      day,
+      counts,
+      alertedKeys: alerted,
+      updatedAt: FieldValueLazy().serverTimestamp(),
+    }, { merge: true });
+    return { shouldNotify, countToday: next, distinctToday: alerted.length, reason };
+  });
+}
+
 function taipeiDay(date) {
   // en-CA 會輸出 YYYY-MM-DD
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
@@ -538,6 +587,17 @@ exports.notifyLine = onRequest({
   }
   const event = KNOWN_EVENTS.has(rawEvent) ? rawEvent : 'unknown_event';
 
+  // 附帶 server-side metadata
+  payload._url = payload._url || (req.headers['referer'] || '').substring(0, 100);
+  payload._ua = payload._ua || (req.headers['user-agent'] || '').substring(0, 100);
+
+  // 爬蟲／自動化程式直接略過，不寫進資料庫也不推通知
+  if (isBotUa(payload._ua) || isBotUa(req.headers['user-agent'] || '')) {
+    logger.info('[notifyLine] ignore bot traffic', { event, ua: String(payload._ua || '').substring(0, 80) });
+    res.status(200).send({ ok: true, ignored: 'bot' });
+    return;
+  }
+
   // 舊版快取前端仍會送「Script error.」（跨網域腳本被瀏覽器隱藏內容的錯誤，無法修復），後端直接略過
   if (event === 'js_error') {
     const msg = String(payload.message || '').trim();
@@ -555,10 +615,6 @@ exports.notifyLine = onRequest({
       return;
     }
   }
-
-  // 附帶 server-side metadata
-  payload._url = payload._url || (req.headers['referer'] || '').substring(0, 100);
-  payload._ua = payload._ua || (req.headers['user-agent'] || '').substring(0, 100);
 
   // 1) 先記帳：寫進 Firestore
   let recorded = false;
@@ -598,6 +654,24 @@ exports.notifyLine = onRequest({
   }
 
   const card = buildCardFromEvent(event, payload);
+  // 錯誤即時通知頻率控制（資料庫照樣留底，不洗爆專屬聊天室與 LINE）
+  if (event === 'js_error') {
+    try {
+      const { db } = fsMod();
+      const throttle = await checkErrorThrottle(db, taipeiDay(new Date()), payload.message);
+      if (!throttle.shouldNotify) {
+        logger.info('[notifyLine] js_error throttled', {
+          reason: throttle.reason, countToday: throttle.countToday, distinctToday: throttle.distinctToday,
+        });
+        res.status(200).send({ ok: recorded, recorded, chat: false, line: false, throttled: throttle.reason, countToday: throttle.countToday });
+        return;
+      }
+      card.title = `${card.title}（今天第 ${throttle.countToday} 次）`;
+      card.footerNote = '同類錯誤每天第 1 次、之後每滿 10 次通知（每天最多 8 種）';
+    } catch (e) {
+      logger.warn('[notifyLine] error throttle fallback allow', { msg: e.message });
+    }
+  }
   // LINE 只推錯誤卡片（js_error），其餘事件只發 Google Chat
   const sendLine = card.status === 'failed';
 
@@ -661,8 +735,8 @@ async function loadDaily(db, fromDay, toDay) {
   return map;
 }
 
-// 統計一段期間（含頭尾）的使用情況
-function summarize(dailyMap, fromDay, toDay) {
+// 統計一段期間（含頭尾）的使用情況（可傳入 botIds 排除歷史爬蟲裝置）
+function summarize(dailyMap, fromDay, toDay, botIds, newByDay) {
   const devices = new Set();
   const tools = {};
   const events = {};
@@ -671,11 +745,12 @@ function summarize(dailyMap, fromDay, toDay) {
   for (let d = fromDay; d <= toDay; d = addDays(d, 1)) {
     const x = dailyMap[d];
     if (!x) continue;
-    const n = Object.keys(x.devices || {}).length;
-    Object.keys(x.devices || {}).forEach(k => devices.add(k));
+    const realKeys = Object.keys(x.devices || {}).filter(k => !k.startsWith('selftest-') && !(botIds && botIds.has(k)));
+    const n = realKeys.length;
+    realKeys.forEach(k => devices.add(k));
     Object.entries(x.tools || {}).forEach(([k, v]) => { tools[k] = (tools[k] || 0) + (Number(v) || 0); });
     Object.entries(x.events || {}).forEach(([k, v]) => { events[k] = (events[k] || 0) + (Number(v) || 0); });
-    newDevices += Number(x.newDevices) || 0;
+    newDevices += newByDay ? (newByDay[d] || 0) : (Number(x.newDevices) || 0);
     if (!busiest || n > busiest.devices) busiest = { day: d, devices: n };
   }
   // 只排正式工具（首頁不算；不在清單裡的名字多半是測試或亂送的）
@@ -690,15 +765,43 @@ async function feedbackBetween(db, fromDay, toDay) {
   return list;
 }
 
+async function loadBotDeviceSet(db, fromDay) {
+  const snap = await db.collection('coolclass_devices')
+    .where('lastDay', '>=', fromDay)
+    .select('firstDay', 'lastUa', 'lastClass')
+    .get();
+  const botIds = new Set();
+  const newByDay = {};
+  const newClassesByDay = {};
+  snap.forEach((doc) => {
+    const id = String(doc.id);
+    const d = doc.data() || {};
+    if (id.startsWith('selftest-') || isBotUa(d.lastUa)) {
+      botIds.add(id);
+      return;
+    }
+    if (d.firstDay) {
+      newByDay[d.firstDay] = (newByDay[d.firstDay] || 0) + 1;
+      const cls = String(d.lastClass || '').trim();
+      if (cls) {
+        if (!newClassesByDay[d.firstDay]) newClassesByDay[d.firstDay] = new Set();
+        newClassesByDay[d.firstDay].add(cls);
+      }
+    }
+  });
+  return { botIds, newByDay, newClassesByDay };
+}
+
 async function buildReport(db, fromDay, toDay) {
   const prevFrom = addDays(fromDay, -7);
   const prevTo = addDays(toDay, -7);
-  const [dailyMap, fb] = await Promise.all([
+  const [dailyMap, fb, devInfo] = await Promise.all([
     loadDaily(db, prevFrom, toDay),
     feedbackBetween(db, fromDay, toDay),
+    loadBotDeviceSet(db, prevFrom),
   ]);
-  const cur = summarize(dailyMap, fromDay, toDay);
-  const prev = summarize(dailyMap, prevFrom, prevTo);
+  const cur = summarize(dailyMap, fromDay, toDay, devInfo.botIds, devInfo.newByDay);
+  const prev = summarize(dailyMap, prevFrom, prevTo, devInfo.botIds, devInfo.newByDay);
   const avgStars = fb.length ? (fb.reduce((s, f) => s + (Number(f.stars) || 0), 0) / fb.length) : 0;
   return { fromDay, toDay, cur, prev, feedbackCount: fb.length, avgStars, feedback: fb };
 }
@@ -834,52 +937,72 @@ exports.coolclassStats = onRequest({
     }
 
     const from30 = addDays(today, -29);
-    const [dailyMap, totalSnap, active7Snap, active30Snap, fbSnap, evSnap, devSnap, metaSnap, dailyMetaSnap] = await Promise.all([
+    const from7 = addDays(today, -6);
+    const [dailyMap, allDevSnap, fbSnap, evSnap, devSnap, metaSnap, dailyMetaSnap] = await Promise.all([
       loadDaily(db, from30, today),
-      db.collection('coolclass_devices').count().get(),
-      db.collection('coolclass_devices').where('lastDay', '>=', addDays(today, -6)).count().get(),
-      // 近 30 天活躍裝置要看各自有沒有備份過，所以整批讀（只取 events 欄位）
-      db.collection('coolclass_devices').where('lastDay', '>=', from30).select('events', 'onboarded', 'hasRoster', 'inApp', 'everInApp').get(),
+      // 一次讀取所有裝置的精簡欄位，以準確過濾歷史爬蟲裝置並統計真人指標
+      db.collection('coolclass_devices').select('firstDay', 'lastDay', 'lastUa', 'events', 'onboarded', 'hasRoster', 'inApp', 'everInApp').get(),
       db.collection('coolclass_feedback').orderBy('at', 'desc').limit(50).get(),
       db.collection('coolclass_events').orderBy('at', 'desc').limit(400).get(),
-      db.collection('coolclass_devices').orderBy('lastSeen', 'desc').limit(60).get(),
+      db.collection('coolclass_devices').orderBy('lastSeen', 'desc').limit(120).get(),
       db.collection('coolclass_meta').doc('weekly_report').get(),
       db.collection('coolclass_meta').doc('daily_digest').get(),
     ]);
 
+    const botIds = new Set();
+    const newByDay = {};
+    let totalDevices = 0;
+    let active7 = 0;
     let active30 = 0;
     let backedUp30 = 0;
+    let botDevicesFiltered = 0;
     const funnel = { known: 0, onboarded: 0, hasRoster: 0, inAppNow: 0, everInApp: 0, installedApp: 0, inAppKinds: {} };
-    active30Snap.forEach((doc) => {
-      if (String(doc.id).startsWith('selftest-')) return;
-      active30++;
-      const ev = (doc.data() || {}).events || {};
-      if ((Number(ev.backup_exported) || 0) > 0) backedUp30++;
+    allDevSnap.forEach((doc) => {
+      const id = String(doc.id);
       const dd = doc.data() || {};
-      if (typeof dd.onboarded === 'boolean') {
-        funnel.known++;
-        if (dd.onboarded) funnel.onboarded++;
-        if (dd.hasRoster) funnel.hasRoster++;
-        if (dd.inApp === 'app') funnel.installedApp++;
-        else if (dd.inApp) { funnel.inAppNow++; funnel.inAppKinds[dd.inApp] = (funnel.inAppKinds[dd.inApp] || 0) + 1; }
-        if (dd.everInApp) funnel.everInApp++;
+      if (id.startsWith('selftest-')) {
+        botIds.add(id);
+        return;
+      }
+      if (isBotUa(dd.lastUa)) {
+        botIds.add(id);
+        botDevicesFiltered++;
+        return;
+      }
+      totalDevices++;
+      if (dd.firstDay) newByDay[dd.firstDay] = (newByDay[dd.firstDay] || 0) + 1;
+      const lastDay = dd.lastDay || '';
+      if (lastDay >= from7) active7++;
+      if (lastDay >= from30) {
+        active30++;
+        const ev = dd.events || {};
+        if ((Number(ev.backup_exported) || 0) > 0) backedUp30++;
+        if (typeof dd.onboarded === 'boolean') {
+          funnel.known++;
+          if (dd.onboarded) funnel.onboarded++;
+          if (dd.hasRoster) funnel.hasRoster++;
+          if (dd.inApp === 'app') funnel.installedApp++;
+          else if (dd.inApp) { funnel.inAppNow++; funnel.inAppKinds[dd.inApp] = (funnel.inAppKinds[dd.inApp] || 0) + 1; }
+          if (dd.everInApp) funnel.everInApp++;
+        }
       }
     });
 
     const days = [];
     for (let d = from30; d <= today; d = addDays(d, 1)) {
       const x = dailyMap[d] || {};
+      const realDevs = Object.keys(x.devices || {}).filter(k => !k.startsWith('selftest-') && !botIds.has(k)).length;
       days.push({
         day: d,
-        devices: Object.keys(x.devices || {}).length,
-        newDevices: Number(x.newDevices) || 0,
+        devices: realDevs,
+        newDevices: newByDay[d] || 0,
         toolOpens: Number((x.events || {}).tool_open) || 0,
         errors: Number((x.events || {}).js_error) || 0,
         feedback: Number((x.events || {}).feedback_submitted) || 0,
       });
     }
-    const sum7 = summarize(dailyMap, addDays(today, -6), today);
-    const sum30 = summarize(dailyMap, from30, today);
+    const sum7 = summarize(dailyMap, from7, today, botIds, newByDay);
+    const sum30 = summarize(dailyMap, from30, today, botIds, newByDay);
 
     const feedback = [];
     fbSnap.forEach((doc) => {
@@ -899,8 +1022,9 @@ exports.coolclassStats = onRequest({
 
     const devices = [];
     devSnap.forEach((doc) => {
+      if (devices.length >= 60) return;
       const d = doc.data();
-      if (String(doc.id).startsWith('selftest-')) return;
+      if (String(doc.id).startsWith('selftest-') || isBotUa(d.lastUa)) return;
       const tools = Object.entries(d.tools || {}).filter(([k]) => k !== 'index').sort((a, b) => b[1] - a[1]);
       devices.push({
         firstDay: d.firstDay || null, lastDay: d.lastDay || null, lastSeen: tsToIso(d.lastSeen),
@@ -918,8 +1042,8 @@ exports.coolclassStats = onRequest({
       generatedAt: new Date().toISOString(),
       today,
       totals: {
-        devices: totalSnap.data().count,
-        active7: active7Snap.data().count,
+        devices: totalDevices,
+        active7,
         active30,
         backedUp30,
         neverBackedUp30: active30 - backedUp30,
@@ -927,6 +1051,7 @@ exports.coolclassStats = onRequest({
         toolOpens7: sum7.events.tool_open || 0,
         errors7: sum7.events.js_error || 0,
         feedback30: sum30.events.feedback_submitted || 0,
+        botDevicesFiltered,
       },
       funnel,
       days,
@@ -953,37 +1078,33 @@ exports.coolclassStats = onRequest({
 });
 
 // =====================================================================
-// 每日戰報（2026-11-23）：每天 21:00（台北）把當天的使用情況彙整成「一則」Google Chat 卡片，
-// 取代原本每位新老師一則的「首次完成引導」通知（做法比照班級小管家 dailyUsageDigest）。
-// 當天完全沒人使用就不發，不製造噪音。
+// 每日戰報（2026-12-25 改為每天早上 07:30 報昨天一整天，避免漏掉晚上 9 點後備課的老師）
+// 送出前用 transaction 記日期，同一天只送一次；昨天沒人用也會送一句正常心跳，分得出沒人用還是壞掉。
 // =====================================================================
 async function buildDailyDigest(db, day) {
   const yesterday = addDays(day, -1);
-  const [dailyMap, fb, devSnap] = await Promise.all([
+  const [dailyMap, fb, devInfo] = await Promise.all([
     loadDaily(db, yesterday, day),
     feedbackBetween(db, day, day),
-    db.collection('coolclass_devices').where('firstDay', '==', day).limit(200).get(),
+    loadBotDeviceSet(db, yesterday),
   ]);
-  const today = dailyMap[day] || {};
+  const target = dailyMap[day] || {};
   const prev = dailyMap[yesterday] || {};
-  const sum = summarize(dailyMap, day, day);
-  const classes = new Set();
-  devSnap.forEach((doc) => {
-    const c = String(doc.data().lastClass || '').trim();
-    if (c) classes.add(c);
-  });
+  const sum = summarize(dailyMap, day, day, devInfo.botIds, devInfo.newByDay);
+  const classes = devInfo.newClassesByDay[day] ? [...devInfo.newClassesByDay[day]] : [];
+  const realCount = (doc) => Object.keys((doc && doc.devices) || {}).filter(k => !k.startsWith('selftest-') && !devInfo.botIds.has(k)).length;
   return {
     day,
-    devices: Object.keys(today.devices || {}).filter(k => !k.startsWith('selftest-')).length,
-    prevDevices: Object.keys(prev.devices || {}).filter(k => !k.startsWith('selftest-')).length,
-    newDevices: Number(today.newDevices) || 0,
-    firstInstall: Number((today.events || {}).first_install) || 0,
-    backups: Number((today.events || {}).backup_exported) || 0,
-    restores: Number((today.events || {}).backup_restored) || 0,
-    errors: Number((today.events || {}).js_error) || 0,
+    devices: realCount(target),
+    prevDevices: realCount(prev),
+    newDevices: devInfo.newByDay[day] || 0,
+    firstInstall: Number((target.events || {}).first_install) || 0,
+    backups: Number((target.events || {}).backup_exported) || 0,
+    restores: Number((target.events || {}).backup_restored) || 0,
+    errors: Number((target.events || {}).js_error) || 0,
     feedbackCount: fb.length,
     topTools: sum.topTools,
-    newClasses: [...classes].slice(0, 8),
+    newClasses: classes.slice(0, 8),
   };
 }
 
@@ -993,17 +1114,39 @@ async function sendDailyDigest(webhookUrl, d, opts) {
   const dateLabel = new Date(d.day + 'T12:00:00+08:00').toLocaleDateString('zh-TW', {
     timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', weekday: 'short',
   });
-  const label = opts && opts.preview ? '今日戰報預覽（手動發送）' : '今日戰報';
-  const top = d.topTools.slice(0, 5).map(([k, v], i) => `${i + 1}. ${toolName(k)}　${v} 台`).join('\n') || '今天還沒有工具使用紀錄';
+  const isPreview = Boolean(opts && opts.preview);
+  const label = isPreview ? '今日戰報預覽（手動發送）' : '每日戰報（全天）';
+  const compareUnit = isPreview ? '昨天' : '前一天';
+  const quiet = !isPreview && !d.devices && !d.feedbackCount && !d.errors;
+  if (quiet) {
+    const payload = {
+      text: `📈 【${APP_NAME}】${label} ${dateLabel}：沒有老師使用紀錄（系統運作正常）`,
+      cardsV2: [{
+        cardId: `coolclass-daily-${d.day}`,
+        card: {
+          header: { title: `📈 ${label}｜${APP_NAME}`, subtitle: dateLabel },
+          sections: [{
+            widgets: [
+              { decoratedText: { topLabel: '使用狀況', text: '🌿 這一天沒有老師使用紀錄，系統與通知正常運作中', wrapText: true } },
+              { buttonList: { buttons: [{ text: '打開使用儀表板', onClick: { openLink: { url: DASHBOARD_URL } } }] } },
+            ],
+          }],
+        },
+      }],
+    };
+    const res = await postGoogleChat(webhookUrl, payload, 'daily');
+    return res.ok;
+  }
+  const top = d.topTools.slice(0, 5).map(([k, v], i) => `${i + 1}. ${toolName(k)}　${v} 台`).join('\n') || '這一天還沒有工具使用紀錄';
   const widgets = [
-    { decoratedText: { topLabel: '今天活躍裝置', text: `👩‍🏫 ${d.devices} 台 ${trendText(d.devices, d.prevDevices).replace('上週', '昨天')}`, wrapText: true } },
+    { decoratedText: { topLabel: '活躍裝置（已濾除爬蟲）', text: `👩‍🏫 ${d.devices} 台 ${trendText(d.devices, d.prevDevices).replace('上週', compareUnit)}`, wrapText: true } },
     { decoratedText: { topLabel: '新加入', text: `🆕 ${d.newDevices} 台新裝置・${d.firstInstall} 台完成首次引導`, wrapText: true } },
   ];
   if (d.newClasses.length) {
     widgets.push({ decoratedText: { topLabel: '新加入的班級', text: `🏫 ${d.newClasses.join('、')}`, wrapText: true } });
   }
   widgets.push(
-    { decoratedText: { topLabel: '今天最常用的工具', text: top, wrapText: true } },
+    { decoratedText: { topLabel: '最常用的工具', text: top, wrapText: true } },
     { decoratedText: { topLabel: '備份', text: `💾 ${d.backups} 次備份・${d.restores} 次還原`, wrapText: true } },
     { decoratedText: { topLabel: '回饋與錯誤', text: `💬 回饋 ${d.feedbackCount} 則・${d.errors ? `⚠️ 前端錯誤 ${d.errors} 次` : '✅ 沒有錯誤'}`, wrapText: true } },
     { buttonList: { buttons: [{ text: '打開使用儀表板', onClick: { openLink: { url: DASHBOARD_URL } } }] } },
@@ -1023,7 +1166,7 @@ async function sendDailyDigest(webhookUrl, d, opts) {
 }
 
 exports.coolclassDailyDigest = onSchedule({
-  schedule: 'every day 21:00',
+  schedule: '30 7 * * *',
   timeZone: 'Asia/Taipei',
   region: 'asia-east1',
   secrets: [SMALL_TOOLS_CHAT_WEBHOOK],
@@ -1031,14 +1174,22 @@ exports.coolclassDailyDigest = onSchedule({
   timeoutSeconds: 120,
 }, async () => {
   const { db, FieldValue } = fsMod();
-  const day = taipeiDay(new Date());
-  const d = await buildDailyDigest(db, day);
-  if (!d.devices && !d.feedbackCount && !d.errors) {
-    logger.info('[daily] 今天沒有人使用，靜默略過', { day });
+  const day = addDays(taipeiDay(new Date()), -1);
+  const metaRef = db.collection('coolclass_meta').doc('daily_digest');
+  // 先記錄再送出：避免排程重複觸發把同一天的戰報送兩次
+  const claimed = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(metaRef);
+    if (snap.exists && snap.data().lastDay === day) return false;
+    tx.set(metaRef, { lastDay: day, claimedAt: FieldValue.serverTimestamp() }, { merge: true });
+    return true;
+  });
+  if (!claimed) {
+    logger.info('[daily] 這一天的戰報已送過，略過', { day });
     return;
   }
-  const ok = await sendDailyDigest(SMALL_TOOLS_CHAT_WEBHOOK.value(), d);
-  await db.collection('coolclass_meta').doc('daily_digest').set({
+  const d = await buildDailyDigest(db, day);
+  const ok = await sendDailyDigest(SMALL_TOOLS_CHAT_WEBHOOK.value(), d, { fullDay: true });
+  await metaRef.set({
     lastDay: day, lastSentOk: ok, lastSentAt: FieldValue.serverTimestamp(), devices: d.devices,
   }, { merge: true });
   logger.info('[daily] 戰報', { day, devices: d.devices, ok });
