@@ -6,9 +6,9 @@
  * 2026-11-18 起：多個網站共用同一個 LINE 官方帳號（免費方案每月 200 則），
  * 回饋、備份、首次安裝、第一次用工具這類一般事件只發 Google Chat，LINE 留給錯誤告警。
  *
- * Secrets (用 firebase functions:secrets:set 設定)：
- *   COOLCLASS_LINE_CHANNEL_ACCESS_TOKEN  ← LINE long-lived token
- *   COOLCLASS_LINE_ADMIN_USER_ID         ← 阿凱老師個人 LINE userId
+ * Secrets (與同專案 Message 共用同一組阿凱老師 LINE 官方帳號 secret，避免重複保管費)：
+ *   LINE_CHANNEL_ACCESS_TOKEN            ← LINE long-lived token
+ *   LINE_ADMIN_USER_ID                   ← 阿凱老師個人 LINE userId
  *   SMALL_TOOLS_CHAT_WEBHOOK_URL         ← 小工具專屬 Google Chat 空間 Webhook（2026-12-25 起由共用聊天室遷出，不影響同專案其他應用）
  *
  * 2026-11-23 起：每個事件都另外寫進 Firestore（(default) 資料庫，集合一律 coolclass_ 前綴，
@@ -48,8 +48,8 @@ function fsMod() {
   return _fs;
 }
 
-const LINE_TOKEN = defineSecret('COOLCLASS_LINE_CHANNEL_ACCESS_TOKEN');
-const LINE_USER  = defineSecret('COOLCLASS_LINE_ADMIN_USER_ID');
+const LINE_TOKEN = defineSecret('LINE_CHANNEL_ACCESS_TOKEN');
+const LINE_USER  = defineSecret('LINE_ADMIN_USER_ID');
 const SMALL_TOOLS_CHAT_WEBHOOK = defineSecret('SMALL_TOOLS_CHAT_WEBHOOK_URL');
 
 const APP_NAME = '教室小幫手';
